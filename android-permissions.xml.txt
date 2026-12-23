@@ -1,0 +1,44 @@
+<!--
+  Tambahkan baris-baris izin ini ke android/app/src/main/AndroidManifest.xml,
+  di dalam tag <manifest> dan SEBELUM tag <application>.
+
+  Catatan: paket ini hanya berisi lib/ dan pubspec.yaml. Folder android/
+  dibuat oleh perintah `flutter create kayuh`, lalu izin di bawah ini
+  disalin manual ke AndroidManifest.xml hasil create tersebut.
+-->
+
+<!-- Lokasi GPS untuk merekam rute -->
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+<!-- Agar perekaman tetap jalan saat layar mati (foreground service) -->
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+<uses-permission android:name="android.permission.WAKE_LOCK" />
+
+<!-- Bluetooth BLE untuk sinkronisasi alat ESP32-S3 (Android 12+) -->
+<uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+    android:usesPermissionFlags="neverForLocation" />
+<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+<!-- Bluetooth lama untuk Android 11 ke bawah -->
+<uses-permission android:name="android.permission.BLUETOOTH"
+    android:maxSdkVersion="30" />
+<uses-permission android:name="android.permission.BLUETOOTH_ADMIN"
+    android:maxSdkVersion="30" />
+
+<!-- Notifikasi foreground service (Android 13+) -->
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+<!-- Internet untuk tile peta online, cuaca Open-Meteo, dan live tracking -->
+<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+<!--
+  Foto aktivitas dari galeri.
+  image_picker memakai Android Photo Picker pada Android modern, tetapi
+  izin media ini membantu perangkat/Android lama.
+-->
+<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+    android:maxSdkVersion="32" />

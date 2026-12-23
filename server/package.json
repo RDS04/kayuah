@@ -1,0 +1,12 @@
+{
+  "name": "kayuh-mysql-api",
+  "version": "1.0.0",
+  "description": "Backend API Sign Up & Login Kayuh terhubung ke database MySQL kayuah",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "mysql2": "^3.11.0"
+  }
+}

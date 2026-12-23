@@ -1,0 +1,189 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../models/activity.dart';
+
+class AuthUser {
+  final int id;
+  final String name;
+  final String email;
+
+  const AuthUser({
+    required this.id,
+    required this.name,
+    required this.email,
+  });
+
+  factory AuthUser.fromMap(Map<String, dynamic> map) {
+    return AuthUser(
+      id: (map['id'] as num?)?.toInt() ?? 0,
+      name: (map['name'] as String?) ?? '',
+      email: (map['email'] as String?) ?? '',
+    );
+  }
+}
+
+/// Menghubungkan layar Sign Up & Login ke API server MySQL (`kayuah`).
+class AuthService {
+  const AuthService();
+
+  Future<AuthUser> signUp({
+    required String baseUrl,
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    return _post(
+      baseUrl: baseUrl,
+      path: '/api/signup',
+      body: {
+        'name': name.trim(),
+        'email': email.trim().toLowerCase(),
+        'password': password,
+      },
+    );
+  }
+
+  Future<AuthUser> login({
+    required String baseUrl,
+    required String email,
+    required String password,
+  }) async {
+    return _post(
+      baseUrl: baseUrl,
+      path: '/api/login',
+      body: {
+        'email': email.trim().toLowerCase(),
+        'password': password,
+      },
+    );
+  }
+
+  Future<AuthUser> _post({
+    required String baseUrl,
+    required String path,
+    required Map<String, dynamic> body,
+  }) async {
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$cleanBase$path');
+
+    try {
+      final response = await http
+          .post(
+            uri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 10));
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          data['ok'] == true &&
+          data['user'] is Map) {
+        return AuthUser.fromMap(
+          Map<String, dynamic>.from(data['user'] as Map),
+        );
+      }
+
+      throw Exception(
+        (data['message'] as String?) ??
+            'Permintaan gagal (${response.statusCode}).',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Server MySQL tidak merespons. Pastikan server berjalan di $cleanBase',
+      );
+    } catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      if (msg.contains('SocketException') ||
+          msg.contains('ClientException') ||
+          msg.contains('Failed host lookup')) {
+        throw Exception(
+          'Tidak bisa terhubung ke server MySQL ($cleanBase). Jalankan server/start_server.ps1 dan cek URL server.',
+        );
+      }
+      throw Exception(msg);
+    }
+  }
+
+  /// Simpan aktivitas ke database MySQL (`kayuah.activities`) untuk akun aktif.
+  Future<void> saveActivity({
+    required String baseUrl,
+    required int userId,
+    required ActivityModel activity,
+  }) async {
+    if (userId <= 0) return;
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$cleanBase/api/activities');
+    try {
+      await http
+          .post(
+            uri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'userId': userId,
+              'title': activity.title,
+              'sportType': activity.sportType,
+              'startTime': activity.startTime.toIso8601String(),
+              'durationSeconds': activity.durationSeconds,
+              'distanceMeters': activity.distanceMeters,
+              'avgSpeedKmh': activity.avgSpeedKmh,
+              'maxSpeedKmh': activity.maxSpeedKmh,
+              'elevationGainMeters': activity.elevationGainMeters,
+              'stoppedSeconds': activity.stoppedSeconds,
+              'source': activity.source,
+              'pointsJson': jsonEncode(
+                activity.points.map((e) => e.toMap()).toList(),
+              ),
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {
+      // Tetap aman secara offline; data lokal sudah tersimpan di SQLite.
+    }
+  }
+
+  /// Ambil seluruh aktivitas milik akun dari MySQL (`kayuah.activities`).
+  Future<List<ActivityModel>> fetchActivities({
+    required String baseUrl,
+    required int userId,
+  }) async {
+    if (userId <= 0) return const [];
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$cleanBase/api/activities?userId=$userId');
+    try {
+      final response =
+          await http.get(uri).timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return const [];
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (data['ok'] != true || data['activities'] is! List) return const [];
+      final rows = data['activities'] as List;
+      return rows.map((raw) {
+        final m = Map<String, dynamic>.from(raw as Map);
+        final ptsRaw = jsonDecode((m['points_json'] as String?) ?? '[]') as List;
+        return ActivityModel(
+          title: (m['title'] as String?) ?? 'Aktivitas',
+          sportType: (m['sport_type'] as String?) ?? 'Sepeda',
+          startTime: DateTime.tryParse((m['start_time'] as String?) ?? '') ??
+              DateTime.now(),
+          durationSeconds: (m['duration_seconds'] as num?)?.toInt() ?? 0,
+          distanceMeters: (m['distance_meters'] as num?)?.toDouble() ?? 0,
+          avgSpeedKmh: (m['avg_speed_kmh'] as num?)?.toDouble() ?? 0,
+          maxSpeedKmh: (m['max_speed_kmh'] as num?)?.toDouble() ?? 0,
+          elevationGainMeters:
+              (m['elevation_gain_meters'] as num?)?.toDouble() ?? 0,
+          stoppedSeconds: (m['stopped_seconds'] as num?)?.toInt() ?? 0,
+          source: (m['source'] as String?) ?? 'manual',
+          points: ptsRaw
+              .map((p) => TrackPoint.fromMap(Map<String, dynamic>.from(p as Map)))
+              .toList(),
+        );
+      }).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+}

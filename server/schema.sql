@@ -1,0 +1,33 @@
+CREATE DATABASE IF NOT EXISTS kayuah
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE kayuah;
+
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(180) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS activities (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  title VARCHAR(180) NOT NULL,
+  sport_type VARCHAR(40) NOT NULL,
+  start_time DATETIME NOT NULL,
+  duration_seconds INT NOT NULL DEFAULT 0,
+  distance_meters DOUBLE NOT NULL DEFAULT 0,
+  avg_speed_kmh DOUBLE NOT NULL DEFAULT 0,
+  max_speed_kmh DOUBLE NOT NULL DEFAULT 0,
+  elevation_gain_meters DOUBLE NOT NULL DEFAULT 0,
+  stopped_seconds INT NOT NULL DEFAULT 0,
+  source VARCHAR(40) NOT NULL DEFAULT 'manual',
+  points_json LONGTEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_activities_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE CASCADE
+);

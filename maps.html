@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Drone Ground Control System</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.1); opacity: 0.3; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    .animate-pulse-ring {
+      animation: pulse-ring 2.5s infinite ease-in-out;
+    }
+    /* Dark map tile filter agar serasi dengan gaya DJI */
+    .dark-map .leaflet-tile {
+      filter: brightness(0.7) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3);
+    }
+
+    /* DJI Opening Smooth Hide to Show Animation */
+    @keyframes djiSmoothIn {
+      0% {
+        opacity: 0;
+        transform: translateY(18px) scale(0.95);
+        filter: blur(8px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0px);
+      }
+    }
+
+    .dji-anim-logo {
+      opacity: 0;
+      animation: djiSmoothIn 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
+    }
+
+    .dji-anim-title {
+      opacity: 0;
+      animation: djiSmoothIn 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.5s forwards;
+    }
+
+    .dji-anim-subtitle {
+      opacity: 0;
+      animation: djiSmoothIn 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.8s forwards;
+    }
+
+    .dji-anim-status {
+      opacity: 0;
+      animation: djiSmoothIn 1.2s cubic-bezier(0.16, 1, 0.3, 1) 1.1s forwards;
+    }
+
+    .dji-anim-footer {
+      opacity: 0;
+      animation: djiSmoothIn 1.2s cubic-bezier(0.16, 1, 0.3, 1) 1.3s forwards;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-mono select-none overflow-hidden h-screen w-screen relative">
+
+  <!-- ============================================== -->
+  <!-- 1. DJI STYLE BOOT / SPLASH SCREEN OVERLAY      -->
+  <!-- ============================================== -->
+  <div id="splash-screen" class="fixed inset-0 z-50 bg-black flex flex-col items-center justify-center transition-all duration-1000 ease-out select-none">
+    
+    <div class="relative z-10 flex flex-col items-center max-w-md px-6 text-center">
+      
+      <!-- DJI Logo (Sama Persis Sesuai Gambar yang Diunggah) -->
+      <div class="dji-anim-logo mb-6 flex items-center justify-center">
+        <img src="data:image/png;base64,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" 
+             alt="DJI Logo" 
+             class="h-14 md:h-16 w-auto filter drop-shadow-[0_0_24px_rgba(255,255,255,0.4)] object-contain" />
+      </div>
+
+      <!-- Main DJI White Text (Hide to Show Animation) -->
+      <h1 class="dji-anim-title text-2xl md:text-3xl font-black tracking-[0.4em] text-white uppercase mb-2">
+        AEROTRACK <span class="font-light text-zinc-300">GCS</span>
+      </h1>
+
+      <!-- Elegant Subtitle -->
+      <p class="dji-anim-subtitle text-xs md:text-sm text-zinc-400 tracking-[0.5em] uppercase font-light mb-8">
+        The Future of Possible
+      </p>
+
+      <!-- Minimalist Progress Status -->
+      <div class="dji-anim-status w-64 flex flex-col items-center">
+        <!-- Thin Progress Bar Line -->
+        <div class="w-full h-[2px] bg-zinc-900 rounded-full relative overflow-hidden mb-3">
+          <div id="boot-bar" class="absolute left-0 top-0 h-full bg-white w-0 transition-all duration-300 ease-out shadow-[0_0_10px_#ffffff]"></div>
+        </div>
+
+        <!-- Telemetry Boot Text -->
+        <div class="flex justify-between items-center w-full text-[10px] tracking-[0.25em] text-zinc-400 uppercase">
+          <span id="boot-status-text">INITIALIZING FLIGHT CORE...</span>
+          <span id="boot-percentage" class="text-white font-bold">0%</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Bottom Footer Tagline -->
+    <div class="dji-anim-footer absolute bottom-6 text-[10px] tracking-[0.35em] text-zinc-600 uppercase">
+      DJI TELEMETRY PROTOCOL &bull; ARDUINO R4 LINK
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- 2. MAIN COCKPIT & LIVE MAP DASHBOARD           -->
+  <!-- ============================================== -->
+  <div class="h-full w-full flex flex-col">
+    <!-- Top HUD Bar -->
+    <header class="h-14 bg-zinc-900/90 border-b border-zinc-800/80 backdrop-blur z-20 px-6 flex items-center justify-between">
+      <div class="flex items-center gap-4">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+          <span class="font-bold text-sm tracking-wider text-white">AEROTRACK <span class="text-cyan-400 text-xs">v1.0</span></span>
+        </div>
+        <span class="text-zinc-600">|</span>
+        <div class="flex items-center gap-2 text-xs">
+          <span class="text-zinc-400">STATUS:</span>
+          <span id="top-status" class="text-emerald-400 font-bold">ONLINE</span>
+        </div>
+      </div>
+
+      <!-- Telemetry Quick Badges -->
+      <div class="flex items-center gap-6 text-xs">
+        <div class="flex items-center gap-1.5 text-zinc-300">
+          <i data-lucide="satellite" class="w-4 h-4 text-cyan-400"></i>
+          <span>SATS: <b id="val-sats" class="text-white">--</b></span>
+        </div>
+        <div class="flex items-center gap-1.5 text-zinc-300">
+          <i data-lucide="arrow-up-right" class="w-4 h-4 text-emerald-400"></i>
+          <span>ALT: <b id="val-alt" class="text-white">0.0</b> m</span>
+        </div>
+        <div class="flex items-center gap-1.5 text-zinc-300">
+          <i data-lucide="gauge" class="w-4 h-4 text-amber-400"></i>
+          <span>SPEED: <b id="val-spd" class="text-white">0.0</b> km/h</span>
+        </div>
+        <div class="flex items-center gap-1.5 text-zinc-300">
+          <i data-lucide="radio" class="w-4 h-4 text-cyan-400"></i>
+          <span>FREQ: <b>2.4 GHz</b></span>
+        </div>
+        <div class="flex items-center gap-1.5 text-zinc-300">
+          <i data-lucide="signal" class="w-4 h-4 text-emerald-400"></i>
+          <span>GSM: <b id="val-gsm" class="text-white">--</b></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace (Interactive Map & Floating Flight OSD) -->
+    <div class="flex-1 relative w-full h-full">
+      
+      <!-- Leaflet Map Container -->
+      <div id="map" class="w-full h-full z-0"></div>
+
+      <!-- Map Layer Switcher (DJI Style: Satelit, Street, Dark) -->
+      <div class="absolute top-4 right-4 z-10 flex items-center bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-1.5 backdrop-blur shadow-2xl gap-1">
+        <button id="btn-layer-sat" onclick="switchMapLayer('satellite')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 text-white shadow transition-all">
+          <i data-lucide="satellite" class="w-3.5 h-3.5"></i>
+          <span>Satelit</span>
+        </button>
+        <button id="btn-layer-street" onclick="switchMapLayer('street')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white hover:bg-zinc-800/80 transition-all">
+          <i data-lucide="map" class="w-3.5 h-3.5"></i>
+          <span>Street</span>
+        </button>
+        <button id="btn-layer-dark" onclick="switchMapLayer('dark')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white hover:bg-zinc-800/80 transition-all">
+          <i data-lucide="moon" class="w-3.5 h-3.5"></i>
+          <span>Dark HUD</span>
+        </button>
+      </div>
+
+      <!-- Left Floating OSD Panel (Coordinate Stats) -->
+      <div class="absolute top-4 left-4 z-10 w-72 bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-4 backdrop-blur shadow-2xl">
+        <div class="flex items-center justify-between pb-2 mb-3 border-b border-zinc-800">
+          <span class="text-xs font-bold text-zinc-400">FLIGHT INSTRUMENTS</span>
+          <i data-lucide="crosshair" class="w-4 h-4 text-cyan-400"></i>
+        </div>
+
+        <div class="space-y-2.5 text-xs">
+          <div class="flex justify-between items-center bg-black/40 p-2 rounded border border-zinc-800/60">
+            <span class="text-zinc-500">LATITUDE</span>
+            <span id="val-lat" class="font-bold text-cyan-300">0.000000</span>
+          </div>
+          <div class="flex justify-between items-center bg-black/40 p-2 rounded border border-zinc-800/60">
+            <span class="text-zinc-500">LONGITUDE</span>
+            <span id="val-lng" class="font-bold text-cyan-300">0.000000</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="bg-black/40 p-2 rounded border border-zinc-800/60">
+              <span class="text-zinc-500 block text-[10px]">LINK PROTOCOL</span>
+              <span class="font-bold text-zinc-300 text-xs">WiFi + GPRS</span>
+            </div>
+            <div class="bg-black/40 p-2 rounded border border-zinc-800/60">
+              <span class="text-zinc-500 block text-[10px]">BATTERY VOLT</span>
+              <span id="val-bat" class="font-bold text-emerald-400 text-xs">11.4 V</span>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="recenterMap()" class="w-full mt-3 py-2 bg-cyan-950/60 hover:bg-cyan-900 border border-cyan-800 text-cyan-300 text-xs font-bold rounded flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i> RECENTER TO DRONE
+        </button>
+      </div>
+
+      <!-- Right Bottom Flight Attitude Graphic (DJI Pitch/Roll Gauge) -->
+      <div class="absolute bottom-6 right-6 z-10 w-40 h-40 rounded-full bg-zinc-900/90 border-2 border-zinc-800 flex items-center justify-center backdrop-blur shadow-2xl">
+        <div class="absolute inset-2 rounded-full border border-zinc-800 flex items-center justify-center">
+          <div class="w-full h-0.5 bg-emerald-500/60"></div>
+          <div class="absolute h-full w-0.5 bg-emerald-500/20"></div>
+        </div>
+        <div class="z-10 flex flex-col items-center">
+          <div id="gauge-needle" class="transition-transform duration-500 ease-out">
+            <i data-lucide="navigation-2" class="w-8 h-8 text-cyan-400 drop-shadow-[0_0_8px_#22d3ee]"></i>
+          </div>
+          <span id="val-heading-display" class="text-[9px] text-zinc-400 font-bold mt-1">HEADING 035°</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- 3. CLIENT LOGIC: ANIMATION & LIVE TELEMETRY    -->
+  <!-- ============================================== -->
+  <script>
+    lucide.createIcons();
+
+    // --- A. DJI BOOT & INITIALIZATION SEQUENCE ---
+    const bootStages = [
+      { text: "INITIALIZING FLIGHT CORE...", progress: 25 },
+      { text: "CALIBRATING IMU & COMPASS...", progress: 55 },
+      { text: "LOCKING SATELLITE ARRAY...", progress: 85 },
+      { text: "SYSTEM ARMED & READY", progress: 100 }
+    ];
+
+    let currentStage = 0;
+    // Beri waktu 800ms agar opening animasi DJI dinikmati terlebih dahulu
+    setTimeout(() => {
+      const bootInterval = setInterval(() => {
+        if (currentStage < bootStages.length) {
+          const stage = bootStages[currentStage];
+          const textEl = document.getElementById("boot-status-text");
+          const barEl = document.getElementById("boot-bar");
+          const pctEl = document.getElementById("boot-percentage");
+
+          if (textEl) textEl.innerText = stage.text;
+          if (barEl) barEl.style.width = stage.progress + "%";
+          if (pctEl) pctEl.innerText = stage.progress + "%";
+
+          currentStage++;
+        } else {
+          clearInterval(bootInterval);
+          setTimeout(() => {
+            const splash = document.getElementById("splash-screen");
+            if (splash) {
+              splash.classList.add("opacity-0", "scale-105", "pointer-events-none");
+              setTimeout(() => splash.remove(), 1000); // Hapus splash screen dari DOM setelah transisi
+            }
+          }, 600);
+        }
+      }, 500);
+    }, 900);
+
+    // --- B. LEAFLET MAP & MULTI-LAYER SETUP ---
+    let currentLat = -0.947231;
+    let currentLng = 100.417234;
+    let currentHeading = 35.0;
+
+    const map = L.map('map', {
+      zoomControl: false,
+      attributionControl: false
+    }).setView([currentLat, currentLng], 17);
+
+    // Layer 1: Satelit (Esri World Imagery + Hybrid Reference Labels)
+    const layerSatBase = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19
+    });
+    const layerSatLabels = L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19
+    });
+    const satelliteGroup = L.layerGroup([layerSatBase, layerSatLabels]);
+
+    // Layer 2: OpenStreetMap Standard
+    const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19
+    });
+
+    // Layer 3: CartoDB Dark Matter
+    const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19
+    });
+
+    // Default aktif: Satelit
+    satelliteGroup.addTo(map);
+    let activeLayerName = 'satellite';
+
+    function switchMapLayer(layerType) {
+      if (layerType === activeLayerName) return;
+
+      // Hapus layer yang sedang aktif
+      if (activeLayerName === 'satellite') map.removeLayer(satelliteGroup);
+      else if (activeLayerName === 'street') map.removeLayer(streetLayer);
+      else if (activeLayerName === 'dark') map.removeLayer(darkLayer);
+
+      // Pasang layer baru
+      if (layerType === 'satellite') {
+        satelliteGroup.addTo(map);
+      } else if (layerType === 'street') {
+        streetLayer.addTo(map);
+      } else if (layerType === 'dark') {
+        darkLayer.addTo(map);
+      }
+      activeLayerName = layerType;
+
+      // Update styling tombol switch
+      const btnSat = document.getElementById('btn-layer-sat');
+      const btnStreet = document.getElementById('btn-layer-street');
+      const btnDark = document.getElementById('btn-layer-dark');
+
+      const activeClass = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 text-white shadow transition-all";
+      const inactiveClass = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white hover:bg-zinc-800/80 transition-all";
+
+      if (btnSat) btnSat.className = (layerType === 'satellite') ? activeClass : inactiveClass;
+      if (btnStreet) btnStreet.className = (layerType === 'street') ? activeClass : inactiveClass;
+      if (btnDark) btnDark.className = (layerType === 'dark') ? activeClass : inactiveClass;
+    }
+
+    // Custom Quadcopter Drone Marker Icon (Menggantikan icon panah sebelumnya)
+    const droneIcon = L.divIcon({
+      className: 'custom-drone-icon',
+      html: `
+        <div class="relative flex items-center justify-center w-14 h-14" style="pointer-events: none;">
+          <!-- Radar Beacon Rings -->
+          <span class="absolute w-12 h-12 rounded-full bg-cyan-400/25 animate-ping"></span>
+          <span class="absolute w-14 h-14 rounded-full border border-cyan-400/30 animate-pulse-ring"></span>
+
+          <!-- Rotatable Drone Quadcopter Body -->
+          <div id="drone-heading-rotator" class="w-12 h-12 flex items-center justify-center transition-transform duration-300 ease-out" style="transform: rotate(35deg);">
+            <svg class="w-12 h-12 drop-shadow-[0_0_12px_rgba(34,211,238,0.95)]" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- 4 Diagonal Carbon Fiber Arms -->
+              <line x1="32" y1="32" x2="14" y2="14" stroke="#52525b" stroke-width="3.5" stroke-linecap="round" />
+              <line x1="32" y1="32" x2="50" y2="14" stroke="#52525b" stroke-width="3.5" stroke-linecap="round" />
+              <line x1="32" y1="32" x2="14" y2="50" stroke="#52525b" stroke-width="3.5" stroke-linecap="round" />
+              <line x1="32" y1="32" x2="50" y2="50" stroke="#52525b" stroke-width="3.5" stroke-linecap="round" />
+
+              <!-- 4 Propeller Rotation Disc Halos -->
+              <circle cx="14" cy="14" r="9.5" fill="rgba(34, 211, 238, 0.25)" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="3 3" />
+              <circle cx="50" cy="14" r="9.5" fill="rgba(34, 211, 238, 0.25)" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="3 3" />
+              <circle cx="14" cy="50" r="9.5" fill="rgba(34, 211, 238, 0.25)" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="3 3" />
+              <circle cx="50" cy="50" r="9.5" fill="rgba(34, 211, 238, 0.25)" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="3 3" />
+
+              <!-- Rotor Propeller Blades -->
+              <line x1="9" y1="14" x2="19" y2="14" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+              <line x1="45" y1="14" x2="55" y2="14" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+              <line x1="9" y1="50" x2="19" y2="50" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+              <line x1="45" y1="50" x2="55" y2="50" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+
+              <!-- Main Drone Chassis -->
+              <path d="M26 21 H38 C41 21 43 23 43 27 V37 C43 41 41 43 38 43 H26 C23 43 21 41 21 37 V27 C21 23 23 21 26 21 Z" fill="#09090b" stroke="#22d3ee" stroke-width="2" />
+
+              <!-- Front Direction Nose / Camera Pointer (Pointing UP/North) -->
+              <polygon points="32,13 38,21 26,21" fill="#22d3ee" />
+
+              <!-- Navigation LED Beacon -->
+              <circle cx="32" cy="32" r="3" fill="#10b981" />
+
+              <!-- Motor Hubs -->
+              <circle cx="14" cy="14" r="3" fill="#f4f4f5" />
+              <circle cx="50" cy="14" r="3" fill="#f4f4f5" />
+              <circle cx="14" cy="50" r="3" fill="#f4f4f5" />
+              <circle cx="50" cy="50" r="3" fill="#f4f4f5" />
+            </svg>
+          </div>
+        </div>
+      `,
+      iconSize: [56, 56],
+      iconAnchor: [28, 28]
+    });
+
+    const droneMarker = L.marker([currentLat, currentLng], { icon: droneIcon }).addTo(map);
+
+    function recenterMap() {
+      map.panTo([currentLat, currentLng], { animate: true });
+    }
+
+    // --- C. LIVE POLLING TELEMETRI DARI BACKEND FLASK ---
+    async function fetchTelemetry() {
+      try {
+        const res = await fetch('/api/drone/telemetry');
+        if (res.ok) {
+          const data = await res.json();
+          currentLat = data.latitude;
+          currentLng = data.longitude;
+
+          // Update Tampilan Nilai
+          document.getElementById('val-lat').innerText = currentLat.toFixed(6);
+          document.getElementById('val-lng').innerText = currentLng.toFixed(6);
+          document.getElementById('val-alt').innerText = data.altitude.toFixed(1);
+          document.getElementById('val-spd').innerText = data.speed.toFixed(1);
+          document.getElementById('val-sats').innerText = data.satellites;
+          document.getElementById('top-status').innerText = data.status;
+
+          // Geser posisi marker drone di peta
+          droneMarker.setLatLng([currentLat, currentLng]);
+
+          // Update rotasi heading drone dan attitude gauge
+          if (data.heading !== undefined) {
+            currentHeading = data.heading;
+            const rotator = document.getElementById('drone-heading-rotator');
+            if (rotator) {
+              rotator.style.transform = `rotate(${currentHeading}deg)`;
+            }
+            const needle = document.getElementById('gauge-needle');
+            if (needle) {
+              needle.style.transform = `rotate(${currentHeading}deg)`;
+            }
+            const headingDisp = document.getElementById('val-heading-display');
+            if (headingDisp) {
+              headingDisp.innerText = `HEADING ${String(Math.round(currentHeading)).padStart(3, '0')}°`;
+            }
+          }
+
+          // Update status baterai jika tersedia
+          if (data.battery !== undefined) {
+            const batEl = document.getElementById('val-bat');
+            if (batEl) batEl.innerText = `${data.battery.toFixed(1)} V`;
+          }
+
+          // Update status sinyal GSM jika tersedia
+          if (data.gsm_signal !== undefined) {
+            const gsmEl = document.getElementById('val-gsm');
+            if (gsmEl) gsmEl.innerText = `${data.gsm_signal}/31`;
+          }
+        }
+      } catch (err) {
+        console.error("Gagal mengambil data telemetri:", err);
+      }
+    }
+
+    // Polling setiap 1.5 detik
+    setInterval(fetchTelemetry, 1500);
+  </script>
+</body>
+</html>

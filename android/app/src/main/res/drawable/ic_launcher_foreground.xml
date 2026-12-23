@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer orange road-sign diamond -->
+    <path
+        android:fillColor="#D94F1E"
+        android:pathData="M54,18 L90,54 L54,90 L18,54 Z" />
+    <!-- Inner thin light diamond border -->
+    <path
+        android:strokeColor="#FCE6DD"
+        android:strokeWidth="2.2"
+        android:fillColor="#00000000"
+        android:pathData="M54,23.5 L84.5,54 L54,84.5 L23.5,54 Z" />
+    <!-- Left wheel -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.8"
+        android:fillColor="#00000000"
+        android:pathData="M43.5,57 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
+    <!-- Right wheel -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.8"
+        android:fillColor="#00000000"
+        android:pathData="M64.5,57 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
+    <!-- Bicycle frame, saddle, and handlebars -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M43.5,57 L52,57 L59.5,47 L48.5,47 Z M48.5,47 L46.5,43 M44,43 L49,43 M59.5,47 L64.5,57 M59.5,47 L58.5,43 L62.5,43" />
+</vector>
