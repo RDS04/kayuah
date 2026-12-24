@@ -1,5 +1,176 @@
 package com.kayuh.kayuh
 
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Build
+import android.view.Surface
+import android.view.WindowManager
+import android.content.Intent
+import android.net.Uri
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    companion object {
+        private const val COMPASS_CHANNEL = "com.kayuh.kayuh/compass"
+        private const val NOTIF_CHANNEL = "com.kayuh.kayuh/notification"
+        private const val OAUTH_CHANNEL = "com.kayuh.kayuh/oauth"
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, COMPASS_CHANNEL)
+            .setStreamHandler(CompassStreamHandler(this))
+
+        val notifHelper = RecordingNotificationHelper(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, NOTIF_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "requestPermission" -> {
+                        notifHelper.requestPermission()
+                        result.success(null)
+                    }
+                    "showOrUpdate" -> {
+                        val title = call.argument<String>("title") ?: "Kayuh"
+                        val body = call.argument<String>("body") ?: ""
+                        notifHelper.showOrUpdate(title, body)
+                        result.success(null)
+                    }
+                    "cancel" -> {
+                        notifHelper.cancel()
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, OAUTH_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "launchUrl") {
+                    val url = call.argument<String>("url")
+                    if (url.isNullOrBlank()) {
+                        result.error("INVALID_URL", "URL kosong", null)
+                    } else {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(intent)
+                        result.success(null)
+                    }
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+}
+
+private class CompassStreamHandler(
+    private val context: Context,
+) : EventChannel.StreamHandler, SensorEventListener {
+    private val sensorManager =
+        context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private var eventSink: EventChannel.EventSink? = null
+
+    private val rotationMatrix = FloatArray(9)
+    private val adjustedMatrix = FloatArray(9)
+    private val orientation = FloatArray(3)
+    private val accelValues = FloatArray(3)
+    private val magValues = FloatArray(3)
+    private var hasAccel = false
+    private var hasMag = false
+    private var lastEmitNs = 0L
+
+    override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+        eventSink = events
+        hasAccel = false
+        hasMag = false
+        lastEmitNs = 0L
+
+        val rotSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+            ?: sensorManager.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)
+
+        if (rotSensor != null) {
+            sensorManager.registerListener(this, rotSensor, SensorManager.SENSOR_DELAY_GAME)
+            return
+        }
+
+        val accel = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val mag = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        if (accel != null && mag != null) {
+            sensorManager.registerListener(this, accel, SensorManager.SENSOR_DELAY_GAME)
+            sensorManager.registerListener(this, mag, SensorManager.SENSOR_DELAY_GAME)
+        }
+    }
+
+    override fun onCancel(arguments: Any?) {
+        sensorManager.unregisterListener(this)
+        eventSink = null
+    }
+
+    override fun onSensorChanged(event: SensorEvent) {
+        val sink = eventSink ?: return
+        when (event.sensor.type) {
+            Sensor.TYPE_ROTATION_VECTOR,
+            Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR -> {
+                SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+                emitAzimuth(sink)
+            }
+            Sensor.TYPE_ACCELEROMETER -> {
+                System.arraycopy(event.values, 0, accelValues, 0, 3)
+                hasAccel = true
+                if (hasMag && SensorManager.getRotationMatrix(rotationMatrix, null, accelValues, magValues)) {
+                    emitAzimuth(sink)
+                }
+            }
+            Sensor.TYPE_MAGNETIC_FIELD -> {
+                System.arraycopy(event.values, 0, magValues, 0, 3)
+                hasMag = true
+                if (hasAccel && SensorManager.getRotationMatrix(rotationMatrix, null, accelValues, magValues)) {
+                    emitAzimuth(sink)
+                }
+            }
+        }
+    }
+
+    private fun emitAzimuth(sink: EventChannel.EventSink) {
+        // Batasi emisi ke ~30 Hz agar hemat baterai namun tetap sangat halus.
+        val now = System.nanoTime()
+        if (now - lastEmitNs < 30_000_000L) return
+        lastEmitNs = now
+
+        val rotation = currentDisplayRotation()
+        when (rotation) {
+            Surface.ROTATION_90 -> SensorManager.remapCoordinateSystem(
+                rotationMatrix, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, adjustedMatrix,
+            )
+            Surface.ROTATION_180 -> SensorManager.remapCoordinateSystem(
+                rotationMatrix, SensorManager.AXIS_MINUS_X, SensorManager.AXIS_MINUS_Y, adjustedMatrix,
+            )
+            Surface.ROTATION_270 -> SensorManager.remapCoordinateSystem(
+                rotationMatrix, SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X, adjustedMatrix,
+            )
+            else -> System.arraycopy(rotationMatrix, 0, adjustedMatrix, 0, 9)
+        }
+
+        SensorManager.getOrientation(adjustedMatrix, orientation)
+        var degrees = Math.toDegrees(orientation[0].toDouble())
+        degrees = ((degrees % 360.0) + 360.0) % 360.0
+        sink.success(degrees)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun currentDisplayRotation(): Int {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.display?.let { return it.rotation }
+        }
+        val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        return wm.defaultDisplay.rotation
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+}

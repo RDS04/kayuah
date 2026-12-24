@@ -61,6 +61,48 @@ class AuthService {
     );
   }
 
+  Future<AuthUser> loginWithGoogleCode({
+    required String baseUrl,
+    required String code,
+    required String redirectUri,
+  }) async {
+    return _post(
+      baseUrl: baseUrl,
+      path: '/api/auth/google/exchange',
+      body: {
+        'code': code,
+        'redirectUri': redirectUri,
+      },
+    );
+  }
+
+  Future<AuthUser?> pollGoogleStatus({
+    required String baseUrl,
+    required String state,
+  }) async {
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse(
+      '$cleanBase/api/auth/google/status?state=${Uri.encodeQueryComponent(state)}',
+    );
+    try {
+      final response = await http.get(uri).timeout(const Duration(seconds: 6));
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (data['status'] == 'done' && data['user'] is Map) {
+        return AuthUser.fromMap(
+          Map<String, dynamic>.from(data['user'] as Map),
+        );
+      }
+      if (data['status'] == 'error') {
+        throw Exception(
+          (data['message'] as String?) ?? 'Login Google gagal.',
+        );
+      }
+      return null;
+    } on TimeoutException {
+      return null;
+    }
+  }
+
   Future<AuthUser> _post({
     required String baseUrl,
     required String path,

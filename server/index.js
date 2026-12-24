@@ -1,8 +1,29 @@
+const fs = require('fs');
+const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 const mysql = require('mysql2/promise');
 
+const envPath = path.join(__dirname, '.env');
+if (fs.existsSync(envPath)) {
+  for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq > 0) {
+      const key = trimmed.slice(0, eq).trim();
+      const val = trimmed.slice(eq + 1).trim();
+      if (!process.env[key]) process.env[key] = val;
+    }
+  }
+}
+
 const PORT = Number(process.env.PORT || 3000);
+const GOOGLE_CLIENT_ID =
+  process.env.GOOGLE_CLIENT_ID ||
+  '682451196065-t1ekire881ubg3k449g7lc0pnjd4eopp.apps.googleusercontent.com';
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
+const pendingGoogleAuth = new Map();
 const DB_CONFIG = {
   host: process.env.DB_HOST || '127.0.0.1',
   port: Number(process.env.DB_PORT || 3306),
@@ -12,6 +33,60 @@ const DB_CONFIG = {
 };
 
 let pool;
+
+async function exchangeGoogleCodeAndUpsert(code, redirectUri) {
+  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      code,
+      client_id: GOOGLE_CLIENT_ID,
+      client_secret: GOOGLE_CLIENT_SECRET,
+      redirect_uri: redirectUri,
+      grant_type: 'authorization_code',
+    }),
+  });
+  const tokenJson = await tokenRes.json();
+  if (!tokenRes.ok || !tokenJson.access_token) {
+    throw new Error(
+      tokenJson.error_description || tokenJson.error || 'Gagal menukar kode Google.'
+    );
+  }
+
+  const profileRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+  });
+  const profile = await profileRes.json();
+  const email = String(profile.email || '').trim().toLowerCase();
+  const name = String(profile.name || email.split('@')[0] || 'Pengguna Google').trim();
+  if (!email) {
+    throw new Error('Akun Google tidak memiliki alamat email.');
+  }
+
+  const [existing] = await pool.query(
+    'SELECT id, name, email FROM users WHERE email = ? LIMIT 1',
+    [email]
+  );
+  if (existing.length > 0) {
+    const user = existing[0];
+    if (!user.name && name) {
+      await pool.query('UPDATE users SET name = ? WHERE id = ?', [name, user.id]);
+      user.name = name;
+    }
+    return { id: user.id, name: user.name, email: user.email };
+  }
+
+  const randomHash = hashPassword(crypto.randomBytes(24).toString('hex'));
+  const [result] = await pool.query(
+    'INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)',
+    [name, email, randomHash]
+  );
+  return { id: result.insertId, name, email };
+}
+
+function googleCallbackHtml(ok, message) {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kayuh</title></head><body style="font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#fff7f2;color:#171a17;text-align:center;padding:24px;"><div><h2 style="color:${ok ? '#D94F1E' : '#B3261E'}">${message}</h2><p>Kembali ke aplikasi Kayuh...</p><a href="kayuh://oauth-done" style="display:inline-block;margin-top:12px;padding:12px 24px;background:#D94F1E;color:#fff;border-radius:999px;text-decoration:none;font-weight:bold;">Buka Kayuh</a></div><script>setTimeout(function(){window.location.href='kayuh://oauth-done';},300);</script></body></html>`;
+}
 
 async function initDatabase() {
   // Buat database kayuah bila belum ada
@@ -192,6 +267,76 @@ const server = http.createServer(async (req, res) => {
 
     const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
 
+    if (req.method === 'POST' && parsedUrl.pathname === '/api/auth/google/exchange') {
+      const body = await readJsonBody(req);
+      const code = String(body.code || '').trim();
+      const redirectUri = String(
+        body.redirectUri || `http://localhost:${PORT}/api/auth/google/callback`
+      ).trim();
+      if (!code) {
+        return sendJson(res, 400, {
+          ok: false,
+          message: 'Kode otorisasi Google tidak ditemukan.',
+        });
+      }
+      const user = await exchangeGoogleCodeAndUpsert(code, redirectUri);
+      return sendJson(res, 200, { ok: true, user });
+    }
+
+    if (req.method === 'GET' && parsedUrl.pathname === '/api/auth/google/callback') {
+      const code = parsedUrl.searchParams.get('code') || '';
+      const state = parsedUrl.searchParams.get('state') || '';
+      const errParam = parsedUrl.searchParams.get('error') || '';
+      const redirectUri = `http://localhost:${PORT}/api/auth/google/callback`;
+
+      if (errParam || !code) {
+        if (state) {
+          pendingGoogleAuth.set(state, {
+            status: 'error',
+            message: errParam || 'Login Google dibatalkan.',
+          });
+        }
+        res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(googleCallbackHtml(false, 'Login Google dibatalkan.'));
+      }
+
+      try {
+        const user = await exchangeGoogleCodeAndUpsert(code, redirectUri);
+        if (state) {
+          pendingGoogleAuth.set(state, { status: 'done', user });
+        }
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(googleCallbackHtml(true, 'Berhasil masuk dengan Google!'));
+      } catch (e) {
+        if (state) {
+          pendingGoogleAuth.set(state, {
+            status: 'error',
+            message: e.message || 'Gagal verifikasi akun Google.',
+          });
+        }
+        res.writeHead(500, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(googleCallbackHtml(false, 'Gagal memverifikasi akun Google.'));
+      }
+    }
+
+    if (req.method === 'GET' && parsedUrl.pathname === '/api/auth/google/status') {
+      const state = parsedUrl.searchParams.get('state') || '';
+      const entry = pendingGoogleAuth.get(state);
+      if (!entry) {
+        return sendJson(res, 200, { ok: true, status: 'pending' });
+      }
+      if (entry.status === 'done') {
+        pendingGoogleAuth.delete(state);
+        return sendJson(res, 200, { ok: true, status: 'done', user: entry.user });
+      }
+      pendingGoogleAuth.delete(state);
+      return sendJson(res, 400, {
+        ok: false,
+        status: 'error',
+        message: entry.message || 'Login Google gagal.',
+      });
+    }
+
     if (req.method === 'GET' && parsedUrl.pathname === '/api/activities') {
       const userId = Number(parsedUrl.searchParams.get('userId') || 0);
       if (!userId) {
@@ -244,6 +389,60 @@ const server = http.createServer(async (req, res) => {
     });
   }
 });
+
+async function exchangeGoogleCodeAndUpsert(code, redirectUri) {
+  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      code,
+      client_id: GOOGLE_CLIENT_ID,
+      client_secret: GOOGLE_CLIENT_SECRET,
+      redirect_uri: redirectUri,
+      grant_type: 'authorization_code',
+    }),
+  });
+  const tokenJson = await tokenRes.json();
+  if (!tokenRes.ok || !tokenJson.access_token) {
+    throw new Error(
+      tokenJson.error_description || tokenJson.error || 'Gagal menukar kode Google.'
+    );
+  }
+
+  const profileRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+  });
+  const profile = await profileRes.json();
+  const email = String(profile.email || '').trim().toLowerCase();
+  const name = String(profile.name || email.split('@')[0] || 'Pengguna Google').trim();
+  if (!email) {
+    throw new Error('Akun Google tidak memiliki alamat email.');
+  }
+
+  const [existing] = await pool.query(
+    'SELECT id, name, email FROM users WHERE email = ? LIMIT 1',
+    [email]
+  );
+  if (existing.length > 0) {
+    const user = existing[0];
+    if (!user.name && name) {
+      await pool.query('UPDATE users SET name = ? WHERE id = ?', [name, user.id]);
+      user.name = name;
+    }
+    return { id: user.id, name: user.name, email: user.email };
+  }
+
+  const randomHash = hashPassword(crypto.randomBytes(24).toString('hex'));
+  const [result] = await pool.query(
+    'INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)',
+    [name, email, randomHash]
+  );
+  return { id: result.insertId, name, email };
+}
+
+function googleCallbackHtml(ok, message) {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kayuh</title></head><body style="font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#fff7f2;color:#171a17;text-align:center;padding:24px;"><div><h2 style="color:${ok ? '#D94F1E' : '#B3261E'}">${message}</h2><p>Kembali ke aplikasi Kayuh...</p><a href="kayuh://oauth-done" style="display:inline-block;margin-top:12px;padding:12px 24px;background:#D94F1E;color:#fff;border-radius:999px;text-decoration:none;font-weight:bold;">Buka Kayuh</a></div><script>setTimeout(function(){window.location.href='kayuh://oauth-done';},300);</script></body></html>`;
+}
 
 initDatabase()
   .then(() => {

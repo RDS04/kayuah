@@ -39,3 +39,4 @@ app.*.map.json
 /android/.gradle/
 /android/local.properties
 /android/secrets.properties
+server/.env

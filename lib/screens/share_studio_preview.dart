@@ -1,0 +1,337 @@
+part of 'share_studio_screen.dart';
+
+extension _ShareStudioPreview on _ShareStudioScreenState {
+  Widget _preview() {
+    final screenWidth = MediaQuery.sizeOf(context).width - 32;
+    final maxHeight = _template.aspectRatio < 0.7 ? 560.0 : 470.0;
+    final width = screenWidth.clamp(0.0, maxHeight * _template.aspectRatio);
+    final height = width / _template.aspectRatio;
+
+    return Center(
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.14),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Latar pratinjau berada DI LUAR RepaintBoundary, sehingga
+              // kotak-kotak/foto pratinjau tidak ikut masuk PNG transparan.
+              if (_template.transparent) _backdropWidget(),
+              RepaintBoundary(
+                key: _boundaryKey,
+                child: _artwork(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _backdropWidget() {
+    return switch (_backdrop) {
+      _PreviewBackdrop.transparan => const Checkerboard(),
+      _PreviewBackdrop.fotoGelap => Stack(
+          fit: StackFit.expand,
+          children: [
+            const SamplePhotoArtwork(),
+            ColoredBox(color: Colors.black.withValues(alpha: 0.48)),
+          ],
+        ),
+      _PreviewBackdrop.fotoTerang => Stack(
+          fit: StackFit.expand,
+          children: [
+            const SamplePhotoArtwork(),
+            ColoredBox(color: Colors.white.withValues(alpha: 0.28)),
+          ],
+        ),
+    };
+  }
+
+  List<LatLng> get _routeLatLngs =>
+      _activity.points.map((pt) => LatLng(pt.lat, pt.lng)).toList();
+
+  double get _maxElevationMeters {
+    if (_activity.points.isEmpty) return _activity.elevationGainMeters;
+    var maxEl = _activity.points.first.elevation;
+    for (final pt in _activity.points) {
+      if (pt.elevation > maxEl) maxEl = pt.elevation;
+    }
+    return maxEl;
+  }
+
+  IconData _modeIcon(ActivityMode mode) => switch (mode) {
+        ActivityMode.sepeda => Icons.directions_bike,
+        ActivityMode.lari => Icons.directions_run,
+        ActivityMode.jalan => Icons.directions_walk,
+        ActivityMode.motor => Icons.two_wheeler,
+        ActivityMode.mobil => Icons.directions_car,
+      };
+
+  Widget _photoWidget() {
+    if (_activity.hasSamplePhoto || !_activity.hasPhoto) {
+      return const SamplePhotoArtwork();
+    }
+    return Image.file(
+      File(_activity.photoPath!),
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => const SamplePhotoArtwork(),
+    );
+  }
+
+  Widget _artwork() {
+    final template = _template;
+    switch (template.style) {
+      case _TemplateStyle.fullMapOverlay:
+        return _fullMapOverlayArtwork();
+      case _TemplateStyle.asphaltMapCard:
+        return _asphaltMapCardArtwork();
+      case _TemplateStyle.verticalRouteStack:
+        return _verticalRouteStackArtwork();
+      case _TemplateStyle.standard:
+        break;
+    }
+
+    final photoFull =
+        template.photoFull || _photoPlacement == _PhotoPlacement.latarPenuh;
+    final showCornerPhoto =
+        !photoFull && _photoPlacement == _PhotoPlacement.sudut;
+    final foreground = photoFull ? Colors.white : template.foreground;
+    final accent = template.accent;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = (constraints.maxWidth / 360).clamp(0.72, 1.15);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            if (photoFull) ...[
+              _photoWidget(),
+              ColoredBox(color: Colors.black.withValues(alpha: 0.28)),
+            ] else if (!template.transparent)
+              ColoredBox(color: template.background!),
+            if (template.name == 'Kertas Peta')
+              const Positioned.fill(child: _MapPaperLines()),
+            Padding(
+              padding: EdgeInsets.all(22 * scale),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      KayuhLogo(
+                        size: 48 * scale,
+                        signColor: template.name == 'Rambu Oranye'
+                            ? AppColors.asphalt
+                            : AppColors.signOrange,
+                      ),
+                      SizedBox(width: 10 * scale),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'KAYUH PADANG',
+                              style: TextStyle(
+                                color: foreground,
+                                fontSize: 15 * scale,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.6,
+                              ),
+                            ),
+                            Text(
+                              '${_activity.mode.label} Â· ${formatDateTime(_activity.startTime)}',
+                              style: TextStyle(
+                                color: foreground.withValues(alpha: 0.82),
+                                fontSize: 12 * scale,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (showCornerPhoto)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14 * scale),
+                          child: SizedBox(
+                            width: 74 * scale,
+                            height: 74 * scale,
+                            child: _photoWidget(),
+                          ),
+                        ),
+                    ],
+                  ),
+                  SizedBox(height: 10 * scale),
+                  Text(
+                    _activity.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: foreground,
+                      fontSize: 20 * scale,
+                      fontWeight: FontWeight.w900,
+                      height: 1.15,
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8 * scale),
+                      child: CustomPaint(
+                        painter: RoutePainter(
+                          points: _activity.points,
+                          color: accent,
+                          strokeWidth: 7 * scale,
+                        ),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    formatDistance(_activity.distanceMeters),
+                    style: TextStyle(
+                      color: foreground,
+                      fontSize: 48 * scale,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -1.2,
+                      height: 0.95,
+                    ),
+                  ),
+                  SizedBox(height: 8 * scale),
+                  Wrap(
+                    spacing: 16 * scale,
+                    runSpacing: 8 * scale,
+                    children: [
+                      for (final stat in _stats)
+                        SizedBox(
+                          width: 96 * scale,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                stat.$2,
+                                style: TextStyle(
+                                  color: foreground.withValues(alpha: 0.78),
+                                  fontSize: 11 * scale,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                stat.$3,
+                                style: TextStyle(
+                                  color: foreground,
+                                  fontSize: 17 * scale,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _MapPaperLines extends StatelessWidget {
+  const _MapPaperLines();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(painter: _MapPaperPainter());
+  }
+}
+
+class _MapPaperPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.forest.withValues(alpha: 0.12)
+      ..strokeWidth = 1.2;
+    for (var x = 0.0; x < size.width; x += 42) {
+      canvas.drawLine(Offset(x, 0), Offset(x - 18, size.height), paint);
+    }
+    for (var y = 0.0; y < size.height; y += 42) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y - 12), paint);
+    }
+    canvas.drawCircle(
+      Offset(size.width * 0.82, size.height * 0.22),
+      size.shortestSide * 0.16,
+      Paint()..color = AppColors.leaf.withValues(alpha: 0.18),
+    );
+    final river = Path()
+      ..moveTo(size.width * 0.68, 0)
+      ..cubicTo(
+        size.width * 0.58,
+        size.height * 0.35,
+        size.width * 0.86,
+        size.height * 0.62,
+        size.width * 0.72,
+        size.height,
+      );
+    canvas.drawPath(
+      river,
+      Paint()
+        ..color = AppColors.river.withValues(alpha: 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 14
+        ..strokeCap = ui.StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_MapPaperPainter oldDelegate) => false;
+}
+
+class _OrangeRibbonPainter extends CustomPainter {
+  const _OrangeRibbonPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.signOrange
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 36
+      ..strokeCap = StrokeCap.round;
+
+    final ribbon = Path()
+      ..moveTo(-20, size.height * 0.24)
+      ..quadraticBezierTo(
+        size.width * 0.28,
+        size.height * 0.08,
+        size.width * 0.45,
+        -20,
+      );
+    canvas.drawPath(ribbon, paint);
+
+    final ribbon2 = Path()
+      ..moveTo(size.width * 0.55, size.height * 0.14)
+      ..quadraticBezierTo(
+        size.width * 0.85,
+        size.height * 0.18,
+        size.width + 30,
+        size.height * 0.10,
+      );
+    canvas.drawPath(ribbon2, paint..strokeWidth = 28);
+  }
+
+  @override
+  bool shouldRepaint(_OrangeRibbonPainter oldDelegate) => false;
+}

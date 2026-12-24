@@ -38,7 +38,6 @@ export 'widgets/target_weight_sheet.dart';
 export 'screens/activity_detail_screen.dart';
 export 'screens/auth_screen.dart';
 export 'screens/device_profile_screen.dart';
-export 'screens/feature_guide_screen.dart';
 export 'screens/history_screen.dart';
 export 'screens/home_screen.dart';
 export 'screens/live_tracking_screen.dart';

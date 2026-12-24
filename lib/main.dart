@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'models/activity_mode.dart';
 import 'screens/auth_screen.dart';
 import 'screens/device_profile_screen.dart';
-import 'screens/feature_guide_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/offline_map_screen.dart';
@@ -14,6 +13,8 @@ import 'screens/splash_screen.dart';
 import 'services/settings_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/kayuh_widgets.dart';
+
+part 'widgets/main_shell_chrome.dart';
 
 void main() {
   runApp(const KayuhApp());
@@ -85,13 +86,7 @@ class _KayuhAppState extends State<KayuhApp> {
                       settings: settings,
                       onAuthenticated: _setSettings,
                     )
-                  : !settings.hasSeenGuide
-                      ? FeatureGuideScreen(
-                          onDone: () => _setSettings(
-                            settings.copyWith(hasSeenGuide: true),
-                          ),
-                        )
-                      : MainShell(
+                  : MainShell(
                   isSenja: _isSenja,
                   onThemeChanged: _setSenja,
                   settings: settings,
@@ -121,6 +116,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  int _tourStep = 0;
   ActivityMode _mode = ActivityMode.sepeda;
   final _homeKey = GlobalKey<HomeScreenState>();
   final _historyKey = GlobalKey<HistoryScreenState>();
@@ -214,8 +210,21 @@ class _MainShellState extends State<MainShell> {
     _profileKey.currentState?.reload();
   }
 
+  void _finishTour() {
+    setState(() => _tourStep = 0);
+    _select(0);
+    widget.onSettingsChanged(widget.settings.copyWith(hasSeenGuide: true));
+  }
+
+  void _goToTourStep(int step) {
+    const tabMap = [0, 0, 2, 3, 4];
+    setState(() => _tourStep = step);
+    _select(tabMap[step]);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final showTour = !widget.settings.hasSeenGuide;
     final screens = [
       HomeScreen(
         key: _homeKey,
@@ -246,189 +255,36 @@ class _MainShellState extends State<MainShell> {
       ),
     ];
 
-    return Scaffold(
+    final scaffold = Scaffold(
       body: IndexedStack(index: _index, children: screens),
       bottomNavigationBar: _KayuhBottomBar(
         selectedIndex: _index,
         onSelected: _select,
       ),
     );
-  }
-}
 
-class _KayuhBottomBar extends StatelessWidget {
-  final int selectedIndex;
-  final ValueChanged<int> onSelected;
+    if (!showTour) return scaffold;
 
-  const _KayuhBottomBar({
-    required this.selectedIndex,
-    required this.onSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = dark ? scheme.surface : Colors.white;
-    final inactiveColor = scheme.onSurfaceVariant;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: bgColor,
-        border: Border(
-          top: BorderSide(
-            color: scheme.outline,
-            width: 1.4,
+    return Stack(
+      children: [
+        scaffold,
+        Positioned.fill(
+          child: _CoachTourOverlay(
+            step: _tourStep,
+            onNext: () {
+              if (_tourStep >= 4) {
+                _finishTour();
+              } else {
+                _goToTourStep(_tourStep + 1);
+              }
+            },
+            onPrev: _tourStep > 0
+                ? () => _goToTourStep(_tourStep - 1)
+                : null,
+            onSkip: _finishTour,
           ),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? 0.28 : 0.08),
-            blurRadius: 6,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 68,
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: _NavBarItem(
-                      icon: Icons.home_outlined,
-                      activeIcon: Icons.home_outlined,
-                      label: 'Beranda',
-                      selected: selectedIndex == 0,
-                      inactiveColor: inactiveColor,
-                      onTap: () => onSelected(0),
-                    ),
-                  ),
-                  Expanded(
-                    child: _NavBarItem(
-                      icon: Icons.sort,
-                      activeIcon: Icons.sort,
-                      label: 'Riwayat',
-                      selected: selectedIndex == 2,
-                      inactiveColor: inactiveColor,
-                      onTap: () => onSelected(2),
-                    ),
-                  ),
-                  const SizedBox(width: 76),
-                  Expanded(
-                    child: _NavBarItem(
-                      icon: Icons.map_outlined,
-                      activeIcon: Icons.map_outlined,
-                      label: 'Peta',
-                      selected: selectedIndex == 3,
-                      inactiveColor: inactiveColor,
-                      onTap: () => onSelected(3),
-                    ),
-                  ),
-                  Expanded(
-                    child: _NavBarItem(
-                      icon: Icons.person_outline,
-                      activeIcon: Icons.person_outline,
-                      label: 'Profil',
-                      selected: selectedIndex == 4,
-                      inactiveColor: inactiveColor,
-                      onTap: () => onSelected(4),
-                    ),
-                  ),
-                ],
-              ),
-              Positioned(
-                top: -10,
-                child: Material(
-                  color: AppColors.signOrange,
-                  shape: const CircleBorder(),
-                  elevation: selectedIndex == 1 ? 8 : 5,
-                  shadowColor: AppColors.signOrange.withValues(alpha: 0.45),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => onSelected(1),
-                    child: Container(
-                      width: 62,
-                      height: 62,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: selectedIndex == 1
-                              ? Colors.white.withValues(alpha: 0.85)
-                              : Colors.transparent,
-                          width: 2.5,
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.directions_bike,
-                        color: Colors.white,
-                        size: 30,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NavBarItem extends StatelessWidget {
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  final bool selected;
-  final Color inactiveColor;
-  final VoidCallback onTap;
-
-  const _NavBarItem({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-    required this.selected,
-    required this.inactiveColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = selected ? AppColors.signOrange : inactiveColor;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              selected ? activeIcon : icon,
-              color: color,
-              size: 25,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: color,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }
