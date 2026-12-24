@@ -278,3 +278,94 @@ class _ActivityRingsPainter extends CustomPainter {
       oldDelegate.strokeWidth != strokeWidth ||
       oldDelegate.gap != gap;
 }
+
+class _HealthStadiumRingsPainter extends CustomPainter {
+  final List<double> fractions;
+  final List<Color> colors;
+
+  const _HealthStadiumRingsPainter({
+    required this.fractions,
+    required this.colors,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(-0.72); // Miring -41 derajat seperti lintasan stadion
+
+    const stroke = 17.0;
+    const gap = 5.5;
+    var w = size.width * 0.88;
+    var h = size.height * 0.62;
+
+    for (var i = 0; i < fractions.length; i++) {
+      final outer = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset.zero, width: w, height: h),
+        Radius.circular(h / 2),
+      );
+      final innerW = math.max(8.0, w - stroke * 2);
+      final innerH = math.max(8.0, h - stroke * 2);
+      final inner = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset.zero, width: innerW, height: innerH),
+        Radius.circular(innerH / 2),
+      );
+
+      final bandPath = Path.combine(
+        PathOperation.difference,
+        Path()..addRRect(outer),
+        Path()..addRRect(inner),
+      );
+
+      // Latar belakang lintasan pastel + garis-garis tipis seperti desain Kesehatan
+      canvas.drawPath(
+        bandPath,
+        Paint()..color = colors[i].withValues(alpha: 0.08),
+      );
+      canvas.save();
+      canvas.clipPath(bandPath);
+      final stripePaint = Paint()
+        ..color = colors[i].withValues(alpha: 0.25)
+        ..strokeWidth = 1.6;
+      for (var x = -w; x <= w; x += 6.5) {
+        canvas.drawLine(Offset(x, -h), Offset(x, h), stripePaint);
+      }
+      canvas.restore();
+
+      // Progres aktif
+      final frac = fractions[i].clamp(0.0, 1.0);
+      if (frac > 0.01) {
+        final midW = w - stroke;
+        final midH = h - stroke;
+        final trackPath = Path()
+          ..addRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(center: Offset.zero, width: midW, height: midH),
+              Radius.circular(midH / 2),
+            ),
+          );
+        for (final metric in trackPath.computeMetrics()) {
+          final extract = metric.extractPath(0, metric.length * frac);
+          canvas.drawPath(
+            extract,
+            Paint()
+              ..color = colors[i]
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = stroke
+              ..strokeCap = StrokeCap.round,
+          );
+        }
+      }
+
+      w -= (stroke + gap) * 2;
+      h -= (stroke + gap) * 2;
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_HealthStadiumRingsPainter old) =>
+      old.fractions != fractions || old.colors != colors;
+}

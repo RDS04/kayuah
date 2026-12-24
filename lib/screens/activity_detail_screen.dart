@@ -14,11 +14,13 @@ import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/kayuh_widgets.dart';
-import '../widgets/stat_tile.dart';
 import 'share_studio_screen.dart';
 
 part 'activity_detail_map.dart';
 part 'activity_detail_sections.dart';
+part 'activity_detail_insights.dart';
+part 'activity_detail_flyover.dart';
+part 'activity_detail_charts.dart';
 
 class ActivityDetailScreen extends StatefulWidget {
   final ActivityModel activity;
@@ -41,6 +43,11 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
   final MapController _mapController = MapController();
   bool _replaying = false;
   bool _is3dMode = true;
+  bool _liked = false;
+  int? _effortRating;
+  final List<String> _companions = [];
+  double _smoothHeadingDeg = 0;
+  Duration _lastReplayElapsed = Duration.zero;
 
   void _updateState(VoidCallback fn) => setState(fn);
 
@@ -48,9 +55,11 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
   void initState() {
     super.initState();
     _activity = widget.activity;
+    final km = _activity.distanceMeters / 1000;
+    final durationSec = (18 + km * 1.3).clamp(20, 42).round();
     _replayController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 9),
+      duration: Duration(seconds: durationSec),
     )
       ..addListener(_onReplayTick)
       ..addStatusListener((status) {
@@ -66,11 +75,22 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
     if (!_replaying) return;
     final pt = _replayPoint;
     if (pt == null) return;
+    final elapsed = _replayController.lastElapsedDuration ?? Duration.zero;
+    final dt = _lastReplayElapsed == Duration.zero
+        ? 0.016
+        : ((elapsed - _lastReplayElapsed).inMicroseconds / 1e6)
+            .clamp(0.001, 0.05);
+    _lastReplayElapsed = elapsed;
+
+    final targetHeading = _replayHeadingDeg;
+    final diff = ((targetHeading - _smoothHeadingDeg + 540.0) % 360.0) - 180.0;
+    _smoothHeadingDeg += diff * (1.0 - math.exp(-3.8 * dt));
+
     try {
       _mapController.moveAndRotate(
         pt,
-        _is3dMode ? 16.0 : 15.0,
-        _is3dMode ? -_replayHeadingDeg : 0,
+        _is3dMode ? 16.2 : 15.2,
+        _is3dMode ? -_smoothHeadingDeg : 0,
       );
     } catch (_) {}
   }
@@ -107,9 +127,12 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
     if (points.length < 2) return 0;
     final position = _replayController.value * (points.length - 1);
     final index = position.floor().clamp(0, points.length - 2);
+    final lookAhead = math.max(2, (points.length * 0.03).round());
+    final nextIndex = (index + lookAhead).clamp(index + 1, points.length - 1);
     final a = points[index];
-    final b = points[index + 1];
-    final dLng = b.lng - a.lng;
+    final b = points[nextIndex];
+    final midLatRad = ((a.lat + b.lat) / 2) * math.pi / 180;
+    final dLng = (b.lng - a.lng) * math.cos(midLatRad);
     final dLat = b.lat - a.lat;
     if (dLng == 0 && dLat == 0) return 0;
     return math.atan2(dLng, dLat) * 180 / math.pi;
@@ -127,18 +150,6 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
     final current = _replayPoint;
     if (current != null) traveled.add(current);
     return traveled;
-  }
-
-  double get _replayElevation {
-    final points = _activity.points;
-    if (points.isEmpty) return 0;
-    if (points.length == 1) return points.first.elevation;
-    final position = _replayController.value * (points.length - 1);
-    final index = position.floor().clamp(0, points.length - 2);
-    final fraction = position - index;
-    final a = points[index];
-    final b = points[index + 1];
-    return a.elevation + (b.elevation - a.elevation) * fraction;
   }
 
   List<(int, LatLng)> get _kmMarkers {
@@ -190,15 +201,41 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
     return result;
   }
 
+  double get _maxElevationMeters {
+    if (_activity.points.isEmpty) return _activity.elevationGainMeters;
+    var maxEl = _activity.points.first.elevation;
+    for (final pt in _activity.points) {
+      if (pt.elevation > maxEl) maxEl = pt.elevation;
+    }
+    return maxEl;
+  }
+
+  List<double> get _speedSeries {
+    final pts = _activity.points;
+    if (pts.length < 2) return [_activity.avgSpeedKmh];
+    final out = <double>[];
+    final step = math.max(1, (pts.length / 60).floor());
+    for (var i = step; i < pts.length; i += step) {
+      final a = pts[i - step];
+      final b = pts[i];
+      final dist = Geolocator.distanceBetween(a.lat, a.lng, b.lat, b.lng);
+      final sec = math.max(1, b.timestamp.difference(a.timestamp).inSeconds);
+      out.add((dist / sec * 3.6).clamp(0.0, 75.0));
+    }
+    return out.length < 2 ? [_activity.avgSpeedKmh, _activity.avgSpeedKmh] : out;
+  }
+
   void _toggleReplay() {
     if (_replaying) {
       _replayController.stop();
       setState(() => _replaying = false);
       return;
     }
-    if (_replayController.value >= 1) {
+    if (_replayController.value >= 1 || _replayController.value == 0) {
       _replayController.value = 0;
+      _smoothHeadingDeg = _replayHeadingDeg;
     }
+    _lastReplayElapsed = Duration.zero;
     setState(() => _replaying = true);
     _replayController.forward();
   }
@@ -206,6 +243,8 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
   void _resetReplay() {
     _replayController.stop();
     _replayController.value = 0;
+    _lastReplayElapsed = Duration.zero;
+    _smoothHeadingDeg = 0;
     setState(() => _replaying = false);
     final route = _route;
     if (route.isNotEmpty) {
@@ -243,6 +282,17 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
     }
   }
 
+  void _openFullScreenFlyover(List<LatLng> route) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => _FullScreen3DFlyoverPage(
+          activity: _activity,
+          route: route,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final route = _route;
@@ -256,38 +306,53 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
         : '${formatNumber(_activity.caloriesForWeight(widget.settings.currentWeightKg))} kkal';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _activity.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Bagikan',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => ShareStudioScreen(
-                    activity: _activity,
-                    settings: widget.settings,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: _buildMapCard(center, route),
+          ),
+          DraggableScrollableSheet(
+            initialChildSize: 0.44,
+            minChildSize: 0.16,
+            maxChildSize: 0.90,
+            snap: true,
+            snapSizes: const [0.16, 0.44, 0.90],
+            builder: (context, scrollController) {
+              return Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(22),
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.16),
+                      blurRadius: 16,
+                      offset: const Offset(0, -4),
+                    ),
+                  ],
+                ),
+                child: ListView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.only(top: 10, bottom: 28),
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                    _buildDetailsSection(splits, energyLabel, energyValue),
+                  ],
                 ),
               );
             },
-            icon: const Icon(Icons.share_outlined),
           ),
         ],
-      ),
-      body: KayuhBackground(
-        seed: 1,
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 28),
-          children: [
-            _buildMapCard(center, route),
-            _buildDetailsSection(splits, energyLabel, energyValue),
-          ],
-        ),
       ),
     );
   }
@@ -334,56 +399,4 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
       ),
     );
   }
-}
-
-class _ElevationPainter extends CustomPainter {
-  final List<double> elevations;
-  final Color color;
-
-  const _ElevationPainter(this.elevations, this.color);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (elevations.length < 2) return;
-    final minE = elevations.reduce(math.min);
-    final maxE = elevations.reduce(math.max);
-    final range = (maxE - minE).abs() < 1 ? 1.0 : maxE - minE;
-
-    Offset pointAt(int i) {
-      final x = size.width * i / (elevations.length - 1);
-      final y = size.height -
-          ((elevations[i] - minE) / range) * (size.height - 18) -
-          9;
-      return Offset(x, y);
-    }
-
-    final fill = Path()..moveTo(0, size.height);
-    for (var i = 0; i < elevations.length; i++) {
-      final point = pointAt(i);
-      fill.lineTo(point.dx, point.dy);
-    }
-    fill
-      ..lineTo(size.width, size.height)
-      ..close();
-    canvas.drawPath(fill, Paint()..color = color.withValues(alpha: 0.18));
-
-    final line = Path()..moveTo(pointAt(0).dx, pointAt(0).dy);
-    for (var i = 1; i < elevations.length; i++) {
-      final point = pointAt(i);
-      line.lineTo(point.dx, point.dy);
-    }
-    canvas.drawPath(
-      line,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.8
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_ElevationPainter oldDelegate) =>
-      oldDelegate.elevations != elevations || oldDelegate.color != color;
 }

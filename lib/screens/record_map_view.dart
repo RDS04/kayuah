@@ -9,29 +9,34 @@ extension _RecordMapView on _RecordScreenState {
     return Positioned.fill(
                       child: Padding(
                         padding: EdgeInsets.zero,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.zero,
-                          child: Stack(
-                            children: [
-                              TweenAnimationBuilder<double>(
-                                tween: Tween<double>(
-                                  end: _is3dMap ? 1.0 : 0.0,
-                                ),
-                                duration: const Duration(milliseconds: 420),
-                                curve: Curves.easeOutCubic,
-                                builder: (context, tilt, child) {
-                                  return Transform(
-                                    alignment: Alignment.center,
-                                    transform: Matrix4.identity()
-                                      ..setEntry(3, 2, 0.0014)
-                                      ..rotateX(-0.52 * tilt),
-                                    child: Transform.scale(
-                                      scale: 1.0 + 0.22 * tilt,
-                                      child: child,
-                                    ),
-                                  );
-                                },
-                                child: FlutterMap(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.zero,
+                    child: Stack(
+                      children: [
+                        ColoredBox(
+                          color: _is3dMap
+                              ? const Color(0xFF0A1118)
+                              : Colors.transparent,
+                          child: ClipRect(
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween<double>(
+                                end: _is3dMap ? 1.0 : 0.0,
+                              ),
+                              duration: const Duration(milliseconds: 460),
+                              curve: Curves.easeOutCubic,
+                              builder: (context, tilt, child) {
+                                return Transform(
+                                  alignment: Alignment.center,
+                                  transform: Matrix4.identity()
+                                    ..setEntry(3, 2, 0.0015)
+                                    ..rotateX(-0.56 * tilt),
+                                  child: Transform.scale(
+                                    scale: 1.0 + 0.58 * tilt,
+                                    child: child,
+                                  ),
+                                );
+                              },
+                              child: FlutterMap(
                                   mapController: _mapController,
                                   options: MapOptions(
                                     initialCenter: _currentLatLng,
@@ -125,15 +130,15 @@ extension _RecordMapView on _RecordScreenState {
                                           point: _currentLatLng,
                                           width: 84,
                                           height: 84,
-                                          child: Transform.rotate(
-                                            angle: (_activeHeading +
-                                                    _mapRotation) *
-                                                math.pi /
-                                                180,
-                                            child: Stack(
-                                              alignment: Alignment.center,
-                                              children: [
-                                                const SizedBox(
+                                          child: Stack(
+                                            alignment: Alignment.center,
+                                            children: [
+                                              Transform.rotate(
+                                                angle: (_activeHeading +
+                                                        _mapRotation) *
+                                                    math.pi /
+                                                    180,
+                                                child: const SizedBox(
                                                   width: 84,
                                                   height: 84,
                                                   child: CustomPaint(
@@ -141,43 +146,42 @@ extension _RecordMapView on _RecordScreenState {
                                                         _DirectionalConePainter(),
                                                   ),
                                                 ),
-                                                Transform.scale(
-                                                  scale: 1.0 +
-                                                      (0.08 *
-                                                          (0.5 -
-                                                              (_pulsePhase - 0.5)
-                                                                  .abs()) *
-                                                          2),
-                                                  child: Container(
-                                                    width: 36,
-                                                    height: 36,
-                                                    decoration: BoxDecoration(
-                                                      color: AppColors
-                                                          .signOrange,
-                                                      shape: BoxShape.circle,
-                                                      border: Border.all(
-                                                        color: Colors.white,
-                                                        width: 3,
-                                                      ),
-                                                      boxShadow: [
-                                                        BoxShadow(
-                                                          color: Colors.black
-                                                              .withValues(
-                                                            alpha: 0.25,
-                                                          ),
-                                                          blurRadius: 8,
-                                                        ),
-                                                      ],
-                                                    ),
-                                                    child: Icon(
-                                                      _iconForMode(c.mode),
+                                              ),
+                                              Transform.scale(
+                                                scale: 1.0 +
+                                                    (0.08 *
+                                                        (0.5 -
+                                                            (_pulsePhase - 0.5)
+                                                                .abs()) *
+                                                        2),
+                                                child: Container(
+                                                  width: 36,
+                                                  height: 36,
+                                                  decoration: BoxDecoration(
+                                                    color: AppColors.signOrange,
+                                                    shape: BoxShape.circle,
+                                                    border: Border.all(
                                                       color: Colors.white,
-                                                      size: 18,
+                                                      width: 3,
                                                     ),
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: Colors.black
+                                                            .withValues(
+                                                          alpha: 0.25,
+                                                        ),
+                                                        blurRadius: 8,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  child: Icon(
+                                                    _iconForMode(c.mode),
+                                                    color: Colors.white,
+                                                    size: 18,
                                                   ),
                                                 ),
-                                              ],
-                                            ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ],
@@ -187,13 +191,37 @@ extension _RecordMapView on _RecordScreenState {
                                         TextSourceAttribution(
                                           _satelliteMode
                                               ? 'Esri World Imagery'
-                                              : 'Â© OpenStreetMap contributors',
+                                              : '© OpenStreetMap contributors',
                                         ),
                                       ],
                                     ),
                                   ],
                                 ),
                               ),
+                            ),
+                          ),
+                          if (_is3dMap)
+                            Positioned(
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              height: 90,
+                              child: IgnorePointer(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        const Color(0xFF0A1118)
+                                            .withValues(alpha: 0.78),
+                                        Colors.transparent,
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                               Positioned(
                                 top: 12,
                                 left: 12,
@@ -311,15 +339,28 @@ extension _RecordMapView on _RecordScreenState {
                                     ),
                                     const SizedBox(height: 10),
                                     _MapCircleButton(
-                                      tooltip: 'Pusatkan & Kompas',
+                                      tooltip: 'Pusatkan ke posisi saya',
                                       active: _followPosition,
+                                      onTap: _centerOnMe,
+                                      child: Icon(
+                                        Icons.my_location,
+                                        size: 21,
+                                        color: _followPosition
+                                            ? AppColors.signOrange
+                                            : AppColors.asphalt,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    _MapCircleButton(
+                                      tooltip: 'Pusatkan & Kompas',
+                                      active: _compassFollow && _followPosition,
                                       onTap: _recenter,
                                       child: Icon(
-                                        _followPosition
+                                        _compassFollow
                                             ? Icons.explore
                                             : Icons.explore_outlined,
                                         size: 22,
-                                        color: _followPosition
+                                        color: _compassFollow
                                             ? AppColors.signOrange
                                             : AppColors.asphalt,
                                       ),
@@ -367,7 +408,7 @@ extension _RecordMapView on _RecordScreenState {
                                   ),
                                   label: Text(
                                     switch (c.state) {
-                                      RecordingState.idle => 'Siap Â· GPS',
+                                      RecordingState.idle => 'Siap · GPS',
                                       RecordingState.recording => 'Merekam',
                                       RecordingState.paused => 'Jeda manual',
                                       RecordingState.autoPaused =>
@@ -399,7 +440,7 @@ extension _RecordMapView on _RecordScreenState {
                                         SizedBox(width: 10),
                                         Expanded(
                                           child: Text(
-                                            'Jeda otomatis â€” berhenti. Waktu dan kilometer berhenti; jalan lagi untuk lanjut.',
+                                            'Jeda otomatis — berhenti. Waktu dan kilometer berhenti; jalan lagi untuk lanjut.',
                                             style: TextStyle(
                                               color: Colors.white,
                                               fontWeight: FontWeight.w800,

@@ -68,8 +68,13 @@ class _RecordScreenState extends State<RecordScreen>
   static const LatLng _padang = LatLng(-0.9492, 100.3543);
 
   double get _activeHeading {
-    if (_compassHeading != null) return _compassHeading!;
     final gpsHeading = _controller.headingDegrees;
+    if (_controller.currentSpeedKmh >= 2.5 &&
+        gpsHeading != null &&
+        gpsHeading >= 0) {
+      return gpsHeading;
+    }
+    if (_compassHeading != null) return _compassHeading!;
     if (gpsHeading != null && gpsHeading >= 0) return gpsHeading;
     return 0.0;
   }
@@ -112,9 +117,10 @@ class _RecordScreenState extends State<RecordScreen>
         needsRebuild = true;
         try {
           if (_followPosition) {
+            final zoom = _mapController.camera.zoom;
             _mapController.moveAndRotate(
-              _currentLatLng,
-              _mapController.camera.zoom,
+              _centeredTarget(_currentLatLng, zoom),
+              zoom,
               _smoothRotation,
             );
           } else {
@@ -169,22 +175,36 @@ class _RecordScreenState extends State<RecordScreen>
     );
   }
 
+  LatLng _centeredTarget(LatLng pos, double zoom) {
+    if (_isFullScreen || !mounted) return pos;
+    final h = MediaQuery.sizeOf(context).height;
+    final shiftPx = h * _sheetExtent * 0.24;
+    if (shiftPx <= 1) return pos;
+    final latRad = pos.latitude * math.pi / 180;
+    final metersPerPx =
+        156543.03392 * math.cos(latRad) / math.pow(2.0, zoom);
+    final distMeters = shiftPx * metersPerPx;
+    final rotRad = (-_mapRotation) * math.pi / 180;
+    final dLat = -distMeters * math.cos(rotRad) / 111320.0;
+    final cosLat = math.cos(latRad).abs().clamp(0.1, 1.0);
+    final dLng = -distMeters * math.sin(rotRad) / (111320.0 * cosLat);
+    return LatLng(pos.latitude + dLat, pos.longitude + dLng);
+  }
+
   void _followMap() {
     if (!_followPosition) return;
     final position = _controller.currentPosition;
     if (position == null) return;
     try {
+      final zoom = _mapController.camera.zoom;
+      final target = _centeredTarget(
+        LatLng(position.latitude, position.longitude),
+        zoom,
+      );
       if (_compassFollow) {
-        _mapController.moveAndRotate(
-          LatLng(position.latitude, position.longitude),
-          _mapController.camera.zoom,
-          _smoothRotation,
-        );
+        _mapController.moveAndRotate(target, zoom, _smoothRotation);
       } else {
-        _mapController.move(
-          LatLng(position.latitude, position.longitude),
-          _mapController.camera.zoom,
-        );
+        _mapController.move(target, zoom);
       }
     } catch (_) {
       // Peta mungkin belum selesai dibuat pada frame pertama.
@@ -244,12 +264,10 @@ class _RecordScreenState extends State<RecordScreen>
         ? 'Menunggu sinyal GPS'
         : 'Posisi: ${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}';
     final accuracyText =
-        accuracy == null ? '' : ' Â· Â±${accuracy.toStringAsFixed(0)} m';
-    final heading = _controller.headingDegrees;
-    final headingText = heading == null || heading < 0
-        ? ''
-        : ' Â· arah ${_compassLabel(heading)}';
-    return '$posText$accuracyText$headingText Â· ${_controller.mode.label}';
+        accuracy == null ? '' : ' · ±${accuracy.toStringAsFixed(0)} m';
+    final heading = _activeHeading;
+    final headingText = ' · arah ${_compassLabel(heading)}';
+    return '$posText$accuracyText$headingText · ${_controller.mode.label}';
   }
 
   String _compassLabel(double degrees) {
@@ -354,6 +372,19 @@ class _RecordScreenState extends State<RecordScreen>
 
   void _updateState(VoidCallback fn) => setState(fn);
 
+  void _centerOnMe() {
+    setState(() {
+      _followPosition = true;
+    });
+    try {
+      _mapController.moveAndRotate(
+        _centeredTarget(_currentLatLng, 17.0),
+        17.0,
+        _compassFollow ? _smoothRotation : 0,
+      );
+    } catch (_) {}
+  }
+
   void _recenter() {
     setState(() {
       _followPosition = true;
@@ -363,8 +394,8 @@ class _RecordScreenState extends State<RecordScreen>
     });
     try {
       _mapController.moveAndRotate(
-        _currentLatLng,
-        16.5,
+        _centeredTarget(_currentLatLng, 17.0),
+        17.0,
         _smoothRotation,
       );
     } catch (_) {}

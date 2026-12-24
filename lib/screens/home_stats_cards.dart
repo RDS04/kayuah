@@ -6,6 +6,7 @@ extension _HomeStatsCards on HomeScreenState {
     required bool selectedIsFuture,
   }) {
     final settings = widget.settings;
+    final scheme = Theme.of(context).colorScheme;
     final calorieFraction = settings.dailyCalorieTarget <= 0
         ? 0.0
         : selectedStat.calories / settings.dailyCalorieTarget;
@@ -15,154 +16,340 @@ extension _HomeStatsCards on HomeScreenState {
     final activeFraction = settings.activeMinutesTarget <= 0
         ? 0.0
         : selectedStat.activeMinutes / settings.activeMinutesTarget;
+    final snackCount =
+        selectedIsFuture ? 0 : (selectedStat.calories / 150).floor();
+    final activeHours = (selectedStat.activeMinutes / 60).floor();
 
-    return KayuhCard(
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            scheme.surface,
+            const Color(0xFFF3F6F9),
+          ],
+        ),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.45),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Expanded(
-                child: SectionTitle(
-                  title: 'Statistik',
-                  subtitle: 'Ketuk hari, kalori, langkah, atau jam aktif.',
+              const Text(
+                'Kesehatan',
+                style: TextStyle(
+                  fontSize: 27,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: -0.5,
                 ),
               ),
-              Chip(
-                visualDensity: VisualDensity.compact,
-                label: Text(
-                  isSameDay(_selectedDay, DateTime.now())
-                      ? 'Hari ini'
-                      : formatDate(_selectedDay),
+              const SizedBox(width: 8),
+              if (!isSameDay(_selectedDay, DateTime.now()))
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(formatDate(_selectedDay)),
                 ),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Mulai Rekam Rute',
+                onPressed: widget.onStartRecording,
+                icon: const Icon(Icons.add_circle_outline, size: 28),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 6),
+          Center(
+            child: SizedBox(
+              width: 260,
+              height: 224,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
+                    width: 220,
+                    height: 215,
+                    child: CustomPaint(
+                      painter: _HealthStadiumRingsPainter(
+                        fractions: selectedIsFuture
+                            ? const [0, 0, 0]
+                            : [calorieFraction, stepsFraction, activeFraction],
+                        colors: const [
+                          Color(0xFFFF4D2D),
+                          Color(0xFF8CE02C),
+                          Color(0xFF25B5F5),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 52,
+                    left: 58,
+                    child: _trackBadge(
+                      const Color(0xFFFF4D2D),
+                      Icons.local_fire_department,
+                    ),
+                  ),
+                  Positioned(
+                    top: 72,
+                    left: 78,
+                    child: _trackBadge(
+                      const Color(0xFF8CE02C),
+                      Icons.directions_run,
+                    ),
+                  ),
+                  Positioned(
+                    top: 93,
+                    left: 98,
+                    child: _trackBadge(
+                      const Color(0xFF25B5F5),
+                      Icons.access_time_filled,
+                    ),
+                  ),
+                  Positioned(
+                    right: 4,
+                    bottom: 6,
+                    child: Container(
+                      width: 60,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.cookie_outlined,
+                            color: Color(0xFFC88743),
+                            size: 26,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'x$snackCount',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _healthStatColumn(
+                        icon: Icons.local_fire_department,
+                        color: const Color(0xFFFF4D2D),
+                        label: 'Kalori',
+                        value: selectedIsFuture
+                            ? '0'
+                            : formatNumber(selectedStat.calories),
+                        target:
+                            '/${formatNumber(settings.dailyCalorieTarget)} kcal',
+                        onTap: () => _openTargetSettings(TargetSection.kalori),
+                      ),
+                    ),
+                    Expanded(
+                      child: _healthStatColumn(
+                        icon: Icons.directions_run,
+                        color: const Color(0xFF8CE02C),
+                        label: 'Langkah',
+                        value: selectedIsFuture
+                            ? '0'
+                            : formatNumber(selectedStat.steps),
+                        target:
+                            '/${formatNumber(settings.stepsTarget)} langkah',
+                        onTap: () => _openTargetSettings(TargetSection.langkah),
+                      ),
+                    ),
+                    Expanded(
+                      child: _healthStatColumn(
+                        icon: Icons.access_time_filled,
+                        color: const Color(0xFF25B5F5),
+                        label: 'Waktu...',
+                        value: selectedIsFuture
+                            ? '0'
+                            : '${selectedStat.activeMinutes.round()}',
+                        target:
+                            '/${settings.activeMinutesTarget.round()} mnt',
+                        onTap: () => _openTargetSettings(TargetSection.waktu),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Divider(
+                  height: 1,
+                  color: scheme.outlineVariant.withValues(alpha: 0.45),
+                ),
+                InkWell(
+                  onTap: () => _openTargetSettings(TargetSection.waktu),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.accessibility_new,
+                          color: Color(0xFF1EC7D8),
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Jeda aktif ($activeHours jam)',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right,
+                          color: scheme.onSurfaceVariant,
+                          size: 18,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
           Row(
             children: [
               for (var i = 0; i < _weekStats.length; i++)
                 Expanded(child: _dayRing(_weekStats[i])),
             ],
           ),
-          const SizedBox(height: 18),
-          Center(
-            child: SizedBox(
-              width: 218,
-              height: 218,
-              child: CustomPaint(
-                painter: _ActivityRingsPainter(
-                  fractions: [calorieFraction, stepsFraction, activeFraction],
-                  colors: const [
-                    AppColors.signOrange,
-                    AppColors.leaf,
-                    AppColors.river,
-                  ],
-                  trackColor:
-                      Theme.of(context).colorScheme.outlineVariant,
-                  future: selectedIsFuture,
-                ),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const KayuhLogo(size: 44),
-                      const SizedBox(height: 5),
-                      Text(
-                        selectedIsFuture
-                            ? 'Belum tiba'
-                            : '${(calorieFraction.clamp(0, 1) * 100).round()}%',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 17,
-                        ),
-                      ),
-                      Text(
-                        selectedIsFuture ? 'cincin kosong' : 'kalori',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+        ],
+      ),
+    );
+  }
+
+  Widget _trackBadge(Color color, IconData icon) {
+    return Transform.rotate(
+      angle: -0.72,
+      child: Container(
+        width: 24,
+        height: 18,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(99),
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: 0.35),
+              blurRadius: 4,
+            ),
+          ],
+        ),
+        child: Transform.rotate(
+          angle: 0.72,
+          child: Icon(icon, color: Colors.white, size: 12),
+        ),
+      ),
+    );
+  }
+
+  Widget _healthStatColumn({
+    required IconData icon,
+    required Color color,
+    required String label,
+    required String value,
+    required String target,
+    required VoidCallback onTap,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: color, size: 15),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
+                Icon(
+                  Icons.chevron_right,
+                  size: 14,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.4,
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _ringLegend(
-                  icon: Icons.local_fire_department,
-                  color: AppColors.signOrange,
-                  label: 'Kalori',
-                  value:
-                      '${formatNumber(selectedStat.calories)} / ${formatNumber(settings.dailyCalorieTarget)} kkal',
-                  fraction: calorieFraction,
-                  remaining: selectedIsFuture
-                      ? 'Hari belum tiba'
-                      : _remainingText(
-                          settings.dailyCalorieTarget - selectedStat.calories,
-                          'kkal lagi',
-                        ),
-                  onTap: () => _openTargetSettings(TargetSection.kalori),
-                ),
+            const SizedBox(height: 2),
+            Text(
+              target,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: scheme.onSurfaceVariant,
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _ringLegend(
-                  icon: Icons.directions_walk,
-                  color: AppColors.leaf,
-                  label: 'Langkah',
-                  value:
-                      '${formatNumber(selectedStat.steps)} / ${formatNumber(settings.stepsTarget)}',
-                  fraction: stepsFraction,
-                  remaining: selectedIsFuture
-                      ? 'Hari belum tiba'
-                      : _remainingText(
-                          settings.stepsTarget - selectedStat.steps,
-                          'langkah lagi',
-                        ),
-                  onTap: () => _openTargetSettings(TargetSection.langkah),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _ringLegend(
-                  icon: Icons.schedule,
-                  color: AppColors.river,
-                  label: 'Jam aktif',
-                  value:
-                      '${formatDecimal(selectedStat.activeMinutes / 60)} / ${formatDecimal(settings.activeMinutesTarget / 60)} jam',
-                  fraction: activeFraction,
-                  remaining: selectedIsFuture
-                      ? 'Hari belum tiba'
-                      : _remainingText(
-                          settings.activeMinutesTarget -
-                              selectedStat.activeMinutes,
-                          'menit lagi',
-                        ),
-                  onTap: () => _openTargetSettings(TargetSection.waktu),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            selectedStat.isSample
-                ? 'Sebagian angka harian masih data contoh berlabel. Nanti tersinkron dari Redmi Watch 3 lewat Mi Fitness / Health Connect.'
-                : 'Langkah dan jam aktif sepanjang hari nantinya tersinkron dari Redmi Watch 3 lewat Mi Fitness / Health Connect.',
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 12,
-              height: 1.4,
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -201,21 +388,21 @@ extension _HomeStatsCards on HomeScreenState {
             ),
             const SizedBox(height: 4),
             SizedBox(
-              width: 38,
-              height: 38,
+              width: 34,
+              height: 34,
               child: CustomPaint(
                 painter: _ActivityRingsPainter(
                   fractions: fractions,
                   colors: const [
-                    AppColors.signOrange,
-                    AppColors.leaf,
-                    AppColors.river,
+                    Color(0xFFFF4D2D),
+                    Color(0xFF8CE02C),
+                    Color(0xFF25B5F5),
                   ],
                   trackColor:
                       Theme.of(context).colorScheme.outlineVariant,
                   future: future,
-                  strokeWidth: 4.2,
-                  gap: 2.2,
+                  strokeWidth: 3.8,
+                  gap: 2.0,
                 ),
               ),
             ),
@@ -223,7 +410,7 @@ extension _HomeStatsCards on HomeScreenState {
             Text(
               '${stat.date.day}',
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
                 color: selected
                     ? AppColors.signOrange
@@ -237,62 +424,4 @@ extension _HomeStatsCards on HomeScreenState {
       ),
     );
   }
-
-  String _remainingText(double remaining, String suffix) {
-    if (remaining <= 0) return 'Cincin tertutup';
-    return 'Sisa ${formatNumber(remaining)} $suffix';
-  }
-
-  Widget _ringLegend({
-    required IconData icon,
-    required Color color,
-    required String label,
-    required String value,
-    required double fraction,
-    required String remaining,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, color: color, size: 18),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w900),
-                  ),
-                ),
-                const Icon(Icons.tune, size: 14),
-              ],
-            ),
-            const SizedBox(height: 5),
-            Text(
-              value,
-              style: const TextStyle(fontSize: 12, height: 1.3),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              '${(fraction.clamp(0, 1) * 100).round()}% Â· $remaining',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: 11,
-                height: 1.3,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
 }

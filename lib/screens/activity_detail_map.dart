@@ -2,50 +2,60 @@ part of 'activity_detail_screen.dart';
 
 extension _ActivityDetailMap on _ActivityDetailScreenState {
   Widget _buildMapCard(LatLng center, List<LatLng> route) {
-    return Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: SizedBox(
-                  height: 340,
-                  child: Stack(
-                    children: [
-                      TweenAnimationBuilder<double>(
-                        tween: Tween<double>(
-                          end: (_is3dMode &&
-                                  (_replaying || _replayController.value > 0))
-                              ? 1.0
-                              : 0.0,
-                        ),
-                        duration: const Duration(milliseconds: 480),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, tilt, child) {
-                          return Transform(
-                            alignment: Alignment.center,
-                            transform: Matrix4.identity()
-                              ..setEntry(3, 2, 0.0014)
-                              ..rotateX(-0.56 * tilt),
-                            child: Transform.scale(
-                              scale: 1.0 + 0.24 * tilt,
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: FlutterMap(
-                          mapController: _mapController,
-                          options: MapOptions(
-                            initialCenter: center,
-                            initialZoom: 14,
-                          ),
-                          children: [
-                            TileLayer(
-                              urlTemplate: (_is3dMode &&
-                                      (_replaying ||
-                                          _replayController.value > 0))
-                                  ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-                                  : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                              userAgentPackageName: 'com.kayuh.kayuh',
-                            ),
+    final in3dReplay =
+        _is3dMode && (_replaying || _replayController.value > 0);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ColoredBox(
+          color: in3dReplay ? const Color(0xFF0A1118) : Colors.transparent,
+          child: ClipRect(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: in3dReplay ? 1.0 : 0.0),
+              duration: const Duration(milliseconds: 520),
+              curve: Curves.easeOutCubic,
+              builder: (context, tilt, child) {
+                return Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.0015)
+                    ..rotateX(-0.58 * tilt),
+                  child: Transform.scale(
+                    scale: 1.0 + 0.58 * tilt,
+                    child: child,
+                  ),
+                );
+              },
+              child: FlutterMap(
+                mapController: _mapController,
+                options: MapOptions(
+                  initialCenter: center,
+                  initialZoom: 14,
+                  initialCameraFit: route.length >= 2
+                      ? CameraFit.bounds(
+                          bounds: LatLngBounds.fromPoints(route),
+                          padding: const EdgeInsets.fromLTRB(44, 90, 44, 240),
+                        )
+                      : null,
+                ),
+                children: [
+                  if (in3dReplay) ...[
+                    TileLayer(
+                      urlTemplate:
+                          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                      userAgentPackageName: 'com.kayuh.kayuh',
+                    ),
+                    TileLayer(
+                      urlTemplate:
+                          'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+                      userAgentPackageName: 'com.kayuh.kayuh',
+                    ),
+                  ] else
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.kayuh.kayuh',
+                    ),
                             if (route.length > 1)
                               PolylineLayer(
                                 polylines: [
@@ -114,28 +124,23 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
                                     (_replaying || _replayController.value > 0))
                                   Marker(
                                     point: _replayPoint!,
-                                    width: 40,
-                                    height: 40,
+                                    width: 28,
+                                    height: 28,
                                     child: Container(
                                       decoration: BoxDecoration(
                                         color: AppColors.signOrange,
                                         shape: BoxShape.circle,
                                         border: Border.all(
                                           color: Colors.white,
-                                          width: 3,
+                                          width: 3.5,
                                         ),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: AppColors.signOrange
-                                                .withValues(alpha: 0.55),
-                                            blurRadius: 12,
+                                            color: Colors.black
+                                                .withValues(alpha: 0.45),
+                                            blurRadius: 8,
                                           ),
                                         ],
-                                      ),
-                                      child: const Icon(
-                                        Icons.navigation,
-                                        color: Colors.white,
-                                        size: 19,
                                       ),
                                     ),
                                   ),
@@ -144,99 +149,135 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
                             RichAttributionWidget(
                               attributions: [
                                 TextSourceAttribution(
-                                  (_is3dMode &&
-                                          (_replaying ||
-                                              _replayController.value > 0))
-                                      ? 'Esri World Imagery Â· 3D Flyover'
-                                      : 'Â© OpenStreetMap contributors',
+                                  in3dReplay
+                                      ? 'Esri World Imagery'
+                                      : '© OpenStreetMap contributors',
                                 ),
                               ],
                             ),
                           ],
                         ),
                       ),
-                      if (_is3dMode &&
-                          (_replaying || _replayController.value > 0))
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          height: 46,
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Colors.black.withValues(alpha: 0.45),
-                                    Colors.transparent,
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      Positioned(
-                        top: 10,
-                        right: 10,
-                        child: Material(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(10),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () {
-                              _updateState(() => _is3dMode = !_is3dMode);
-                              if (!_is3dMode) {
-                                try {
-                                  _mapController.rotate(0);
-                                } catch (_) {}
-                              }
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.threed_rotation,
-                                    color: Colors.white,
-                                    size: 16,
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    _is3dMode ? '3D Flyover' : '2D',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 12,
-                        bottom: 12,
-                        child: Chip(
-                          avatar: const Icon(Icons.route, size: 17),
-                          label: Text(
-                            (_replaying || _replayController.value > 0)
-                                ? '${formatDistance(_activity.distanceMeters * _replayController.value)} Â· Elev ${_replayElevation.toStringAsFixed(0)} m'
-                                : '${_activity.mode.label} Â· ${_activity.sourceLabel}',
-                          ),
-                        ),
-                      ),
+                    ),
+                  ),
+        if (in3dReplay)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: MediaQuery.sizeOf(context).height * 0.22,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      const Color(0xFF0A1118),
+                      const Color(0xFF162230).withValues(alpha: 0.65),
+                      Colors.transparent,
                     ],
                   ),
                 ),
               ),
-            );
+            ),
+          ),
+        Positioned(
+          top: MediaQuery.paddingOf(context).top + 10,
+          left: 14,
+          child: CircleAvatar(
+            radius: 21,
+            backgroundColor: Colors.white,
+            child: IconButton(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(
+                Icons.arrow_back_ios_new,
+                color: AppColors.asphalt,
+                size: 18,
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: MediaQuery.paddingOf(context).top + 10,
+          right: 14,
+          child: Column(
+            children: [
+              CircleAvatar(
+                radius: 21,
+                backgroundColor: Colors.white,
+                child: IconButton(
+                  tooltip: 'Bagikan',
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ShareStudioScreen(
+                          activity: _activity,
+                          settings: widget.settings,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(
+                    Icons.share_outlined,
+                    color: AppColors.asphalt,
+                    size: 19,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              CircleAvatar(
+                radius: 21,
+                backgroundColor:
+                    _is3dMode ? AppColors.signOrange : Colors.white,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(21),
+                  onTap: () {
+                    _updateState(() => _is3dMode = !_is3dMode);
+                    if (!_is3dMode) {
+                      try {
+                        _mapController.rotate(0);
+                      } catch (_) {}
+                    }
+                  },
+                  child: Center(
+                    child: Text(
+                      '3D',
+                      style: TextStyle(
+                        color: _is3dMode ? Colors.white : AppColors.asphalt,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          right: 14,
+          bottom: MediaQuery.sizeOf(context).height * 0.46,
+          child: Material(
+            color: Colors.white,
+            shape: const CircleBorder(),
+            elevation: 4,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => _openFullScreenFlyover(route),
+              child: const SizedBox(
+                width: 48,
+                height: 48,
+                child: Icon(
+                  Icons.play_arrow,
+                  color: AppColors.asphalt,
+                  size: 28,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

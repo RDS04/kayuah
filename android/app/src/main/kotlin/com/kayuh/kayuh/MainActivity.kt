@@ -157,8 +157,16 @@ private class CompassStreamHandler(
             else -> System.arraycopy(rotationMatrix, 0, adjustedMatrix, 0, 9)
         }
 
-        SensorManager.getOrientation(adjustedMatrix, orientation)
-        var degrees = Math.toDegrees(orientation[0].toDouble())
+        // Proyeksi arah depan HP (+Y saat datar/miring, beralih halus ke -Z saat HP tegak)
+        // agar arah kompas tidak berbalik 90-180 derajat saat HP dimiringkan ke pengguna.
+        val yUp = kotlin.math.abs(adjustedMatrix[7])
+        val verticalBlend = ((yUp - 0.55) / 0.35).coerceIn(0.0, 1.0)
+        val forwardEast =
+            adjustedMatrix[1] * (1.0 - verticalBlend) + (-adjustedMatrix[2]) * verticalBlend
+        val forwardNorth =
+            adjustedMatrix[4] * (1.0 - verticalBlend) + (-adjustedMatrix[5]) * verticalBlend
+
+        var degrees = Math.toDegrees(kotlin.math.atan2(forwardEast, forwardNorth))
         degrees = ((degrees % 360.0) + 360.0) % 360.0
         sink.success(degrees)
     }

@@ -152,11 +152,14 @@ class HomeScreenState extends State<HomeScreen> {
     }
 
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        surfaceTintColor: Colors.transparent,
         title: const Row(
           children: [
-            KayuhLogo(size: 32),
-            SizedBox(width: 10),
+            KayuhLogo(size: 30),
+            SizedBox(width: 8),
             Text(
               'KAYUH',
               style: TextStyle(
@@ -170,7 +173,7 @@ class HomeScreenState extends State<HomeScreen> {
           IconButton(
             tooltip: 'Mulai Rekam Rute',
             onPressed: widget.onStartRecording,
-            icon: const Icon(Icons.add_box_outlined),
+            icon: const Icon(Icons.add),
           ),
           IconButton(
             tooltip: 'Target & Berat Badan',
@@ -179,39 +182,52 @@ class HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: KayuhBackground(
-        seed: 0,
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : RefreshIndicator(
-                onRefresh: () async {
-                  await reload();
-                  await _loadWeather();
-                },
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-                  children: [
-                    _statisticsCard(
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: () async {
+                await reload();
+                await _loadWeather();
+              },
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 28),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: _statisticsCard(
                       selectedStat: selectedStat,
                       selectedIsFuture: selectedIsFuture,
                     ),
-                    const SizedBox(height: 14),
-                    _weatherCard(),
-                    const SizedBox(height: 18),
-                    if (_activities.isEmpty)
-                      _emptyFeedCard()
-                    else
-                      ..._activities.take(10).map(
-                            (a) => _stravaFeedCard(
-                              a,
-                              isBestDistance:
-                                  a.id != null && a.id == bestDistanceId,
-                            ),
+                  ),
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: _weatherCard(),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    height: 8,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest
+                        .withValues(alpha: 0.55),
+                  ),
+                  if (_activities.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: _emptyFeedCard(),
+                    )
+                  else
+                    ..._activities.take(10).map(
+                          (a) => _stravaFeedCard(
+                            a,
+                            isBestDistance:
+                                a.id != null && a.id == bestDistanceId,
                           ),
-                  ],
-                ),
+                        ),
+                ],
               ),
-      ),
+            ),
     );
   }
 
