@@ -1,6 +1,8 @@
 package com.kayuh.kayuh
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -22,14 +24,18 @@ class MainActivity : FlutterActivity() {
         private const val OAUTH_CHANNEL = "com.kayuh.kayuh/oauth"
     }
 
+    private var notifChannel: MethodChannel? = null
+    private var notifActionReceiver: BroadcastReceiver? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, COMPASS_CHANNEL)
             .setStreamHandler(CompassStreamHandler(this))
 
         val notifHelper = RecordingNotificationHelper(this)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, NOTIF_CHANNEL)
-            .setMethodCallHandler { call, result ->
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, NOTIF_CHANNEL)
+        notifChannel = channel
+        channel.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "requestPermission" -> {
                         notifHelper.requestPermission()
@@ -38,7 +44,8 @@ class MainActivity : FlutterActivity() {
                     "showOrUpdate" -> {
                         val title = call.argument<String>("title") ?: "Kayuh"
                         val body = call.argument<String>("body") ?: ""
-                        notifHelper.showOrUpdate(title, body)
+                        val isPaused = call.argument<Boolean>("isPaused") ?: false
+                        notifHelper.showOrUpdate(title, body, isPaused)
                         result.success(null)
                     }
                     "cancel" -> {
@@ -48,6 +55,8 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        registerNotifActionReceiver()
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, OAUTH_CHANNEL)
             .setMethodCallHandler { call, result ->
@@ -66,6 +75,43 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+    }
+
+    private fun registerNotifActionReceiver() {
+        notifActionReceiver?.let { unregisterReceiver(it) }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                val action = when (intent?.action) {
+                    RecordingNotificationHelper.ACTION_PAUSE -> "pause"
+                    RecordingNotificationHelper.ACTION_RESUME -> "resume"
+                    RecordingNotificationHelper.ACTION_STOP -> "stop"
+                    else -> null
+                } ?: return
+                notifChannel?.invokeMethod("onAction", action)
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(RecordingNotificationHelper.ACTION_PAUSE)
+            addAction(RecordingNotificationHelper.ACTION_RESUME)
+            addAction(RecordingNotificationHelper.ACTION_STOP)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(receiver, filter)
+        }
+        notifActionReceiver = receiver
+    }
+
+    override fun onDestroy() {
+        notifActionReceiver?.let {
+            try {
+                unregisterReceiver(it)
+            } catch (_: IllegalArgumentException) {}
+        }
+        notifActionReceiver = null
+        super.onDestroy()
     }
 }
 

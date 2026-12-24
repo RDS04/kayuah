@@ -19,6 +19,10 @@ class RecordingNotificationHelper(private val activity: Activity) {
         private const val CHANNEL_NAME = "Rekam Rute Kayuh"
         private const val NOTIFICATION_ID = 7001
         private const val REQ_POST_NOTIF = 1001
+
+        const val ACTION_PAUSE = "com.kayuh.kayuh.NOTIF_PAUSE"
+        const val ACTION_RESUME = "com.kayuh.kayuh.NOTIF_RESUME"
+        const val ACTION_STOP = "com.kayuh.kayuh.NOTIF_STOP"
     }
 
     private val manager: NotificationManager =
@@ -40,7 +44,7 @@ class RecordingNotificationHelper(private val activity: Activity) {
         }
     }
 
-    fun showOrUpdate(title: String, body: String) {
+    fun showOrUpdate(title: String, body: String, isPaused: Boolean) {
         ensureChannel()
         val intent = Intent(activity, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -69,7 +73,38 @@ class RecordingNotificationHelper(private val activity: Activity) {
                 .setCategory(Notification.CATEGORY_WORKOUT)
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val toggleAction = if (isPaused) ACTION_RESUME else ACTION_PAUSE
+            val toggleLabel = if (isPaused) "Lanjutkan" else "Jeda"
+            val toggleIcon = if (isPaused) {
+                android.R.drawable.ic_media_play
+            } else {
+                android.R.drawable.ic_media_pause
+            }
+
+            builder.addAction(
+                Notification.Action.Builder(
+                    toggleIcon,
+                    toggleLabel,
+                    actionPendingIntent(toggleAction, 1),
+                ).build(),
+            )
+            builder.addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.ic_delete,
+                    "Hentikan",
+                    actionPendingIntent(ACTION_STOP, 2),
+                ).build(),
+            )
+        }
+
         manager.notify(NOTIFICATION_ID, builder.build())
+    }
+
+    private fun actionPendingIntent(action: String, requestCode: Int): PendingIntent {
+        val intent = Intent(action).setPackage(activity.packageName)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getBroadcast(activity, requestCode, intent, flags)
     }
 
     fun cancel() {

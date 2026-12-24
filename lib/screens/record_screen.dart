@@ -23,6 +23,7 @@ import 'live_tracking_screen.dart';
 part 'record_map_view.dart';
 part 'record_controls_sheet.dart';
 part 'record_map_widgets.dart';
+part 'record_fullscreen_controls.dart';
 
 class RecordScreen extends StatefulWidget {
   final ActivityMode mode;
@@ -84,6 +85,7 @@ class _RecordScreenState extends State<RecordScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _controller.mode = widget.mode;
+    _controller.onStopFromNotification = _finishImmediately;
     _configureController();
     _controller.addListener(_followMap);
     _restoreOrLoadPosition();
@@ -312,6 +314,10 @@ class _RecordScreenState extends State<RecordScreen>
       ),
     );
     if (ok != true || !mounted) return;
+    await _finishImmediately();
+  }
+
+  Future<void> _finishImmediately() async {
     final activity = _controller.finish();
     final id = await DatabaseHelper.instance.insertActivity(activity);
     if (widget.settings.userId > 0) {
@@ -462,13 +468,16 @@ class _RecordScreenState extends State<RecordScreen>
                     ? 0.0
                     : (sheetPixels - 12).clamp(0.0, totalHeight);
                 final chipBottom = _isFullScreen
-                    ? 16.0
+                    ? 132.0
                     : (bottomMapInset + 12).clamp(12.0, totalHeight - 140);
 
                 return Stack(
                   children: [
                     _buildMapLayer(c, route, chipBottom),
-                    if (!_isFullScreen) _buildControlsSheet(c),
+                    if (_isFullScreen)
+                      _buildFullscreenBottomBar(c)
+                    else
+                      _buildControlsSheet(c),
                   ],
                 );
               },

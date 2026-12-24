@@ -1,18 +1,22 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/activity_mode.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/kayuh_widgets.dart';
 
 part 'offline_map_models.dart';
 part 'offline_map_cards.dart';
+part 'offline_map_explore.dart';
 
 class OfflineMapScreen extends StatefulWidget {
   const OfflineMapScreen({super.key});
@@ -26,6 +30,9 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
   static const _catalog = _offlineCatalog;
 
   final TextEditingController _searchController = TextEditingController();
+  final MapController _mapController = MapController();
+  static const LatLng _padang = LatLng(-0.9492, 100.3543);
+
   List<_StoredArea> _storedAreas = [];
   List<_OfflineLocation> _onlineResults = [];
   _OfflineLocation? _selected;
@@ -33,6 +40,17 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
   String _query = '';
   bool _loading = true;
   bool _searchingOnline = false;
+  bool _isOnline = true;
+  bool _satelliteMode = false;
+  bool _is3dMap = false;
+  bool _routing = false;
+  double _mapRotation = 0;
+  String _activeFilter = 'Rute';
+  ActivityMode _routeMode = ActivityMode.sepeda;
+  LatLng? _currentPos;
+  List<LatLng> _routePoints = [];
+  double? _routeDistanceMeters;
+  int? _routeDurationSeconds;
   Timer? _searchDebounce;
 
   final Map<String, double> _progress = {};
@@ -42,16 +60,138 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
   void initState() {
     super.initState();
     _loadStoredAreas();
+    _checkConnectivity();
+    _loadCurrentPos();
   }
 
   @override
   void dispose() {
     _searchDebounce?.cancel();
     _searchController.dispose();
+    _mapController.dispose();
     for (final timer in _timers.values) {
       timer.cancel();
     }
     super.dispose();
+  }
+
+  Future<void> _checkConnectivity() async {
+    try {
+      final res = await InternetAddress.lookup('tile.openstreetmap.org')
+          .timeout(const Duration(seconds: 4));
+      if (!mounted) return;
+      setState(() => _isOnline = res.isNotEmpty);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isOnline = false);
+    }
+  }
+
+  Future<void> _loadCurrentPos() async {
+    try {
+      final perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        return;
+      }
+      final pos = await Geolocator.getLastKnownPosition() ??
+          await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.medium,
+              timeLimit: Duration(seconds: 6),
+            ),
+          );
+      if (!mounted) return;
+      setState(() => _currentPos = LatLng(pos.latitude, pos.longitude));
+      if (_selected == null) {
+        try {
+          _mapController.move(_currentPos!, 14.5);
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  void _centerOnCurrentPos() {
+    final target = _currentPos ?? _padang;
+    try {
+      _mapController.moveAndRotate(target, 15.5, 0);
+    } catch (_) {}
+    _loadCurrentPos();
+  }
+
+  void _changeRouteMode(ActivityMode mode) {
+    setState(() => _routeMode = mode);
+    if (_selected != null) {
+      _fetchFastestRoute(_selected!);
+    }
+  }
+
+  void _pickDestination(_OfflineLocation location) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _selected = location;
+      _detailLevel = _DetailLevel.standar;
+      _query = '';
+      _searchController.clear();
+      _onlineResults = [];
+    });
+    try {
+      _mapController.move(LatLng(location.lat, location.lng), 14.0);
+    } catch (_) {}
+    _fetchFastestRoute(location);
+  }
+
+  Future<void> _fetchFastestRoute(_OfflineLocation dest) async {
+    final origin = _currentPos ?? _padang;
+    final profile = switch (_routeMode) {
+      ActivityMode.sepeda => 'cycling',
+      ActivityMode.lari || ActivityMode.jalan => 'foot',
+      ActivityMode.motor || ActivityMode.mobil => 'driving',
+    };
+    setState(() => _routing = true);
+    try {
+      final url =
+          'https://router.project-osrm.org/route/v1/$profile/'
+          '${origin.longitude},${origin.latitude};${dest.lng},${dest.lat}'
+          '?overview=full&geometries=geojson';
+      final res = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 8));
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final routes = json['routes'] as List?;
+        if (routes != null && routes.isNotEmpty) {
+          final first = Map<String, dynamic>.from(routes.first as Map);
+          final coords = (first['geometry']['coordinates'] as List)
+              .map((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()))
+              .toList();
+          final dist = (first['distance'] as num?)?.toDouble();
+          final dur = (first['duration'] as num?)?.round();
+          setState(() {
+            _isOnline = true;
+            _routePoints = coords;
+            _routeDistanceMeters = dist;
+            _routeDurationSeconds = dur;
+          });
+          if (coords.length >= 2) {
+            try {
+              _mapController.fitCamera(
+                CameraFit.bounds(
+                  bounds: LatLngBounds.fromPoints(coords),
+                  padding: const EdgeInsets.fromLTRB(44, 140, 44, 240),
+                ),
+              );
+            } catch (_) {}
+          }
+          return;
+        }
+      }
+    } catch (_) {
+      if (mounted) _checkConnectivity();
+    } finally {
+      if (mounted) setState(() => _routing = false);
+    }
   }
 
   void _onQueryChanged(String value) {
@@ -77,7 +217,7 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
       final uri = Uri.parse(
         'https://nominatim.openstreetmap.org/search'
         '?q=${Uri.encodeQueryComponent(query)}'
-        '&format=jsonv2&limit=10&addressdetails=1&countrycodes=id',
+        '&format=jsonv2&limit=10&addressdetails=1',
       );
       final response = await http.get(
         uri,
@@ -85,6 +225,7 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
       ).timeout(const Duration(seconds: 8));
       if (!mounted || _query.trim() != query) return;
       if (response.statusCode == 200) {
+        if (!_isOnline) setState(() => _isOnline = true);
         final decoded = jsonDecode(response.body) as List;
         final mapped = <_OfflineLocation>[];
         for (final raw in decoded) {
@@ -242,217 +383,22 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final results = _searchResults;
-    final recommendations = _catalog
-        .where((location) => location.recommended && !_isStored(location.id))
-        .toList();
+    if (_loading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          children: [
-            KayuhLogo(size: 36),
-            SizedBox(width: 10),
-            Text('Peta Offline'),
-          ],
-        ),
-      ),
-      body: KayuhBackground(
-        seed: 2,
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                children: [
-                  Text(
-                    'Unduh sekali, pakai tanpa sinyal',
-                    style: TextStyle(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  KayuhCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Expanded(
-                              child: Text(
-                                'Penyimpanan peta',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              '${formatNumber(_usedMb)} MB / 2 GB',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        LinearProgressIndicator(
-                          value: (_usedMb / _capacityMb).clamp(0, 1),
-                          minHeight: 9,
-                          borderRadius: BorderRadius.circular(99),
-                          backgroundColor: scheme.outlineVariant,
-                          valueColor: const AlwaysStoppedAnimation(
-                            AppColors.forest,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Tile dirender sendiri dari data OpenStreetMap, label jalan dibuat besar supaya terbaca sekilas di stang maupun dasbor. Â© OpenStreetMap contributors.',
-                          style: TextStyle(
-                            color: scheme.onSurfaceVariant,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  const SectionTitle(
-                    title: 'Cari lokasi di peta',
-                    subtitle:
-                        'Ketik nama jalan, kelurahan, kecamatan, atau kota mana saja.',
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _searchController,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      hintText: 'Cari Lubuk Buaya, Padang, Jakarta, dllâ€¦',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: _searchingOnline
-                          ? const Padding(
-                              padding: EdgeInsets.all(12),
-                              child: SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
-                            )
-                          : _query.isEmpty
-                              ? null
-                              : IconButton(
-                                  tooltip: 'Bersihkan pencarian',
-                                  onPressed: () {
-                                    _searchDebounce?.cancel();
-                                    _searchController.clear();
-                                    setState(() {
-                                      _query = '';
-                                      _onlineResults = [];
-                                      _searchingOnline = false;
-                                    });
-                                  },
-                                  icon: const Icon(Icons.close),
-                                ),
-                    ),
-                    onChanged: _onQueryChanged,
-                    onSubmitted: (value) {
-                      _searchDebounce?.cancel();
-                      _searchOnline(value.trim());
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final location
-                          in _catalog.where((item) => item.popular))
-                        ActionChip(
-                          avatar: const Icon(Icons.place_outlined, size: 17),
-                          label: Text(location.name),
-                          onPressed: () {
-                            _searchController.text = location.name;
-                            setState(() => _query = location.name);
-                            _selectLocation(location);
-                          },
-                        ),
-                    ],
-                  ),
-                  if (_query.trim().isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    if (results.isEmpty)
-                      KayuhCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Lokasi tidak ditemukan',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Coba nama kota/kabupaten terdekat, misalnya Padang, Pariaman, Bukittinggi, Solok, atau Mentawai.',
-                              style: TextStyle(color: scheme.onSurfaceVariant),
-                            ),
-                          ],
-                        ),
-                      )
-                    else ...[
-                      Text(
-                        '${results.length} lokasi ditemukan',
-                        style: const TextStyle(fontWeight: FontWeight.w900),
-                      ),
-                      const SizedBox(height: 8),
-                      ...results.map(_locationResultCard),
-                    ],
-                  ],
-                  if (_selected != null) ...[
-                    const SizedBox(height: 16),
-                    _selectedLocationCard(_selected!),
-                  ],
-                  const SizedBox(height: 22),
-                  const SectionTitle(title: 'Area tersimpan'),
-                  const SizedBox(height: 10),
-                  if (_storedAreas.isEmpty)
-                    const KayuhCard(
-                      child: Text(
-                        'Belum ada area tersimpan. Cari lokasi di atas lalu unduh areanya.',
-                      ),
-                    ),
-                  ..._storedAreas.map(_storedAreaCard),
-                  const SizedBox(height: 22),
-                  const SectionTitle(
-                    title: 'Rekomendasi area',
-                    subtitle: 'Area yang sering dilewati dari Padang.',
-                  ),
-                  const SizedBox(height: 10),
-                  if (recommendations.isEmpty)
-                    const KayuhCard(
-                      child: Text('Semua rekomendasi sudah tersimpan.'),
-                    ),
-                  ...recommendations.map(_locationResultCard),
-                  const SizedBox(height: 16),
-                  KayuhCard(
-                    child: Text(
-                      'Catatan jujur: unduhan di layar ini masih simulasi UI. '
-                      'Tile sungguhan belum diunduh. Tile offline harus dirender '
-                      'sendiri dari data OpenStreetMap atau memakai penyedia yang '
-                      'secara eksplisit mengizinkan penggunaan offline. Jangan '
-                      'mengunduh tile secara massal dari tile.openstreetmap.org. '
-                      'Atribusi Â© OpenStreetMap contributors tetap ditampilkan.',
-                      style: TextStyle(
-                        color: scheme.onSurfaceVariant,
-                        height: 1.45,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+      body: Stack(
+        children: [
+          _buildExploreMap(),
+          _buildRightControls(),
+          _buildTopSearchBar(),
+          if (_selected != null) _buildFloatingRouteCard(_selected!),
+          _buildBottomSheet(scheme),
+        ],
       ),
     );
   }
-
 }

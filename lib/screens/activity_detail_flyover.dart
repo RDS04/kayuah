@@ -20,6 +20,7 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
   final MapController _mapController = MapController();
   double _smoothHeadingDeg = 0;
   Duration _lastElapsed = Duration.zero;
+  bool _playing = true;
 
   @override
   void initState() {
@@ -32,6 +33,11 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
       duration: Duration(seconds: durationSec),
     )
       ..addListener(_onTick)
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() => _playing = false);
+        }
+      })
       ..forward();
   }
 
@@ -54,6 +60,21 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
     try {
       _mapController.moveAndRotate(pt, 16.2, -_smoothHeadingDeg);
     } catch (_) {}
+  }
+
+  void _togglePlayPause() {
+    if (_playing) {
+      _controller.stop();
+      setState(() => _playing = false);
+      return;
+    }
+    if (_controller.value >= 1) {
+      _controller.value = 0;
+      _smoothHeadingDeg = _targetHeadingDeg;
+    }
+    _lastElapsed = Duration.zero;
+    setState(() => _playing = true);
+    _controller.forward();
   }
 
   @override
@@ -125,93 +146,92 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
               child: Transform.scale(
                 scale: 1.58,
                 child: FlutterMap(
-                mapController: _mapController,
-                options: MapOptions(
-                  initialCenter: start,
-                  initialZoom: 16.4,
-                  interactionOptions: const InteractionOptions(
-                    flags: InteractiveFlag.none,
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: start,
+                    initialZoom: 16.2,
+                    interactionOptions: const InteractionOptions(
+                      flags: InteractiveFlag.none,
+                    ),
                   ),
-                ),
-                children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-                    userAgentPackageName: 'com.kayuh.kayuh',
-                  ),
-                  TileLayer(
-                    urlTemplate:
-                        'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-                    userAgentPackageName: 'com.kayuh.kayuh',
-                  ),
-                  if (traveled.length > 1)
-                    PolylineLayer(
-                      polylines: [
-                        Polyline(
-                          points: traveled,
-                          strokeWidth: 9.5,
-                          color: Colors.black.withValues(alpha: 0.65),
-                        ),
-                        Polyline(
-                          points: traveled,
-                          strokeWidth: 6.5,
-                          color: AppColors.signOrange,
-                        ),
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                      userAgentPackageName: 'com.kayuh.kayuh',
+                    ),
+                    TileLayer(
+                      urlTemplate:
+                          'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+                      userAgentPackageName: 'com.kayuh.kayuh',
+                    ),
+                    if (traveled.length > 1)
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: traveled,
+                            strokeWidth: 9.5,
+                            color: Colors.black.withValues(alpha: 0.65),
+                          ),
+                          Polyline(
+                            points: traveled,
+                            strokeWidth: 6.5,
+                            color: AppColors.signOrange,
+                          ),
+                        ],
+                      ),
+                    MarkerLayer(
+                      markers: [
+                        if (route.isNotEmpty)
+                          Marker(
+                            point: route.first,
+                            width: 20,
+                            height: 20,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF39C16C),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 2.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (curr != null)
+                          Marker(
+                            point: curr,
+                            width: 26,
+                            height: 26,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: AppColors.signOrange,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 3.5,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.45),
+                                    blurRadius: 8,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                       ],
                     ),
-                  MarkerLayer(
-                    markers: [
-                      if (route.isNotEmpty)
-                        Marker(
-                          point: route.first,
-                          width: 20,
-                          height: 20,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF39C16C),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white,
-                                width: 2.5,
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (curr != null)
-                        Marker(
-                          point: curr,
-                          width: 26,
-                          height: 26,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.signOrange,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white,
-                                width: 3.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.45),
-                                  blurRadius: 8,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-          ),
-          // Gradasi langit gelap di bagian atas seperti flyover 3D Strava
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            height: MediaQuery.sizeOf(context).height * 0.30,
+            height: MediaQuery.sizeOf(context).height * 0.28,
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -271,7 +291,18 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
                         ),
                       ),
                       const Spacer(),
-                      const SizedBox(width: 40),
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundColor: Colors.white,
+                        child: IconButton(
+                          onPressed: _togglePlayPause,
+                          icon: Icon(
+                            _playing ? Icons.pause : Icons.play_arrow,
+                            color: AppColors.asphalt,
+                            size: 20,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                   const Spacer(),

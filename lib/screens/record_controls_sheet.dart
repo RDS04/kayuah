@@ -129,6 +129,7 @@ extension _RecordControlsSheet on _RecordScreenState {
                                   c.setMode(mode);
                                   widget.onModeChanged(mode);
                                   _controller.loadCurrentPosition();
+                                  _updateState(() => _isFullScreen = true);
                                   _recenter();
                                 },
                         ),

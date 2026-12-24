@@ -111,4 +111,42 @@ extension RecordingSessionStorage on RecordingController {
       await prefs.remove('activeRecordingV1');
     } catch (_) {}
   }
+
+  void _bindNotificationActions() {
+    RecordingNotificationService.setActionHandler((action) async {
+      switch (action) {
+        case 'pause':
+          pause();
+          _updateNotification();
+        case 'resume':
+          resume();
+          _updateNotification();
+        case 'stop':
+          if (onStopFromNotification != null) {
+            await onStopFromNotification!();
+          } else {
+            finish();
+          }
+      }
+    });
+  }
+
+  void _updateNotification() {
+    if (!isActive) return;
+    final status = switch (state) {
+      RecordingState.recording => 'Merekam ${mode.label}',
+      RecordingState.paused => '${mode.label} dijeda',
+      RecordingState.autoPaused => '${mode.label} berhenti sementara',
+      RecordingState.idle => '',
+    };
+    unawaited(
+      RecordingNotificationService.showOrUpdate(
+        title: 'Kayuh · $status',
+        body: 'Jarak ${formatDistance(distanceMeters)} · '
+            'Waktu ${formatDuration(elapsedSeconds)} · '
+            '${formatSpeed(currentSpeedKmh)}',
+        isPaused: state != RecordingState.recording,
+      ),
+    );
+  }
 }

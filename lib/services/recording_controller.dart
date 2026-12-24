@@ -37,6 +37,9 @@ class RecordingController extends ChangeNotifier {
   /// Dipanggil layar Rekam untuk TTS + gelembung pengumuman.
   void Function(String message)? onVoiceAnnouncement;
 
+  /// Dipanggil saat tombol Hentikan pada notifikasi ditekan.
+  Future<void> Function()? onStopFromNotification;
+
   final List<TrackPoint> points = [];
   final List<Lap> laps = [];
 
@@ -176,29 +179,12 @@ class RecordingController extends ChangeNotifier {
     _startTime = DateTime.now();
     _lastMovementAt = DateTime.now();
     state = RecordingState.recording;
+    _bindNotificationActions();
     _startTimer();
     _listenPosition();
     _updateNotification();
     unawaited(_persistSession());
     notifyListeners();
-  }
-
-  void _updateNotification() {
-    if (!isActive) return;
-    final status = switch (state) {
-      RecordingState.recording => 'Merekam ${mode.label}',
-      RecordingState.paused => '${mode.label} dijeda',
-      RecordingState.autoPaused => '${mode.label} berhenti sementara',
-      RecordingState.idle => '',
-    };
-    unawaited(
-      RecordingNotificationService.showOrUpdate(
-        title: 'Kayuh · $status',
-        body: 'Jarak ${formatDistance(distanceMeters)} · '
-            'Waktu ${formatDuration(elapsedSeconds)} · '
-            '${formatSpeed(currentSpeedKmh)}',
-      ),
-    );
   }
 
   void _startTimer() {

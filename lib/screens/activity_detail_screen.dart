@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter_map/flutter_map.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart' hide Path;
@@ -13,15 +13,18 @@ import '../services/database_helper.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
-import '../widgets/kayuh_widgets.dart';
 import 'share_studio_screen.dart';
 
 part 'activity_detail_map.dart';
 part 'activity_detail_sections.dart';
-part 'activity_detail_insights.dart';
-part 'activity_detail_flyover.dart';
 part 'activity_detail_charts.dart';
+part 'activity_detail_flyover.dart';
 
+/// Detail aktivitas Kayuh/KAYUAH — desain profesional dan elegan.
+///
+/// Panel data bersih bergaris rambut (hairline), angka tabular tegas,
+/// radius sudut kecil, satu aksen oranye rambu pada jarak. Tanpa kartu
+/// membulat besar, tanpa pola latar, tanpa ilustrasi kartun.
 class ActivityDetailScreen extends StatefulWidget {
   final ActivityModel activity;
   final AppSettings settings;
@@ -42,12 +45,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
   late final AnimationController _replayController;
   final MapController _mapController = MapController();
   bool _replaying = false;
-  bool _is3dMode = true;
-  bool _liked = false;
-  int? _effortRating;
-  final List<String> _companions = [];
-  double _smoothHeadingDeg = 0;
-  Duration _lastReplayElapsed = Duration.zero;
+  bool _kudosGiven = false;
 
   void _updateState(VoidCallback fn) => setState(fn);
 
@@ -55,44 +53,16 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
   void initState() {
     super.initState();
     _activity = widget.activity;
-    final km = _activity.distanceMeters / 1000;
-    final durationSec = (18 + km * 1.3).clamp(20, 42).round();
     _replayController = AnimationController(
       vsync: this,
-      duration: Duration(seconds: durationSec),
+      duration: const Duration(seconds: 7),
     )
-      ..addListener(_onReplayTick)
+      ..addListener(() => setState(() {}))
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed) {
           setState(() => _replaying = false);
         }
       });
-  }
-
-  void _onReplayTick() {
-    if (!mounted) return;
-    setState(() {});
-    if (!_replaying) return;
-    final pt = _replayPoint;
-    if (pt == null) return;
-    final elapsed = _replayController.lastElapsedDuration ?? Duration.zero;
-    final dt = _lastReplayElapsed == Duration.zero
-        ? 0.016
-        : ((elapsed - _lastReplayElapsed).inMicroseconds / 1e6)
-            .clamp(0.001, 0.05);
-    _lastReplayElapsed = elapsed;
-
-    final targetHeading = _replayHeadingDeg;
-    final diff = ((targetHeading - _smoothHeadingDeg + 540.0) % 360.0) - 180.0;
-    _smoothHeadingDeg += diff * (1.0 - math.exp(-3.8 * dt));
-
-    try {
-      _mapController.moveAndRotate(
-        pt,
-        _is3dMode ? 16.2 : 15.2,
-        _is3dMode ? -_smoothHeadingDeg : 0,
-      );
-    } catch (_) {}
   }
 
   @override
@@ -120,36 +90,6 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
       a.lat + (b.lat - a.lat) * fraction,
       a.lng + (b.lng - a.lng) * fraction,
     );
-  }
-
-  double get _replayHeadingDeg {
-    final points = _activity.points;
-    if (points.length < 2) return 0;
-    final position = _replayController.value * (points.length - 1);
-    final index = position.floor().clamp(0, points.length - 2);
-    final lookAhead = math.max(2, (points.length * 0.03).round());
-    final nextIndex = (index + lookAhead).clamp(index + 1, points.length - 1);
-    final a = points[index];
-    final b = points[nextIndex];
-    final midLatRad = ((a.lat + b.lat) / 2) * math.pi / 180;
-    final dLng = (b.lng - a.lng) * math.cos(midLatRad);
-    final dLat = b.lat - a.lat;
-    if (dLng == 0 && dLat == 0) return 0;
-    return math.atan2(dLng, dLat) * 180 / math.pi;
-  }
-
-  List<LatLng> get _traveledRoute {
-    final points = _activity.points;
-    if (points.isEmpty) return const [];
-    final position = _replayController.value * (points.length - 1);
-    final index = position.floor().clamp(0, points.length - 1);
-    final traveled = points
-        .take(index + 1)
-        .map((p) => LatLng(p.lat, p.lng))
-        .toList();
-    final current = _replayPoint;
-    if (current != null) traveled.add(current);
-    return traveled;
   }
 
   List<(int, LatLng)> get _kmMarkers {
@@ -201,57 +141,23 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
     return result;
   }
 
-  double get _maxElevationMeters {
-    if (_activity.points.isEmpty) return _activity.elevationGainMeters;
-    var maxEl = _activity.points.first.elevation;
-    for (final pt in _activity.points) {
-      if (pt.elevation > maxEl) maxEl = pt.elevation;
-    }
-    return maxEl;
-  }
-
-  List<double> get _speedSeries {
-    final pts = _activity.points;
-    if (pts.length < 2) return [_activity.avgSpeedKmh];
-    final out = <double>[];
-    final step = math.max(1, (pts.length / 60).floor());
-    for (var i = step; i < pts.length; i += step) {
-      final a = pts[i - step];
-      final b = pts[i];
-      final dist = Geolocator.distanceBetween(a.lat, a.lng, b.lat, b.lng);
-      final sec = math.max(1, b.timestamp.difference(a.timestamp).inSeconds);
-      out.add((dist / sec * 3.6).clamp(0.0, 75.0));
-    }
-    return out.length < 2 ? [_activity.avgSpeedKmh, _activity.avgSpeedKmh] : out;
-  }
-
   void _toggleReplay() {
-    if (_replaying) {
-      _replayController.stop();
-      setState(() => _replaying = false);
-      return;
-    }
-    if (_replayController.value >= 1 || _replayController.value == 0) {
-      _replayController.value = 0;
-      _smoothHeadingDeg = _replayHeadingDeg;
-    }
-    _lastReplayElapsed = Duration.zero;
-    setState(() => _replaying = true);
-    _replayController.forward();
+    final route = _route;
+    if (route.length < 2) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => _FullScreen3DFlyoverPage(
+          activity: _activity,
+          route: route,
+        ),
+      ),
+    );
   }
 
   void _resetReplay() {
     _replayController.stop();
     _replayController.value = 0;
-    _lastReplayElapsed = Duration.zero;
-    _smoothHeadingDeg = 0;
     setState(() => _replaying = false);
-    final route = _route;
-    if (route.isNotEmpty) {
-      try {
-        _mapController.moveAndRotate(route[route.length ~/ 2], 14, 0);
-      } catch (_) {}
-    }
   }
 
   Future<void> _savePhotoPath(String? photoPath) async {
@@ -282,12 +188,12 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
     }
   }
 
-  void _openFullScreenFlyover(List<LatLng> route) {
+  void _openShareStudio() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => _FullScreen3DFlyoverPage(
+        builder: (_) => ShareStudioScreen(
           activity: _activity,
-          route: route,
+          settings: widget.settings,
         ),
       ),
     );
@@ -295,108 +201,174 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final route = _route;
     final center = route.isEmpty
         ? const LatLng(-0.9492, 100.3543)
         : route[route.length ~/ 2];
     final splits = _splits;
-    final energyLabel = _activity.isVehicle ? 'Estimasi BBM' : 'Kalori';
-    final energyValue = _activity.isVehicle
-        ? '${formatDecimal(_activity.fuelLiters, digits: 2)} L'
-        : '${formatNumber(_activity.caloriesForWeight(widget.settings.currentWeightKg))} kkal';
 
     return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: _buildMapCard(center, route),
+      appBar: AppBar(
+        title: const Text('Detail Aktivitas'),
+        actions: [
+          IconButton(
+            tooltip: 'Bagikan',
+            onPressed: _openShareStudio,
+            icon: const Icon(Icons.share_outlined),
           ),
-          DraggableScrollableSheet(
-            initialChildSize: 0.44,
-            minChildSize: 0.16,
-            maxChildSize: 0.90,
-            snap: true,
-            snapSizes: const [0.16, 0.44, 0.90],
-            builder: (context, scrollController) {
-              return Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(22),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.16),
-                      blurRadius: 16,
-                      offset: const Offset(0, -4),
-                    ),
-                  ],
-                ),
-                child: ListView(
-                  controller: scrollController,
-                  padding: const EdgeInsets.only(top: 10, bottom: 28),
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 42,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.outlineVariant,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ),
-                    _buildDetailsSection(splits, energyLabel, energyValue),
-                  ],
-                ),
-              );
-            },
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        children: [
+          _header(context),
+          const SizedBox(height: 18),
+          _mapPanel(context, route: route, center: center, dark: dark),
+          const SizedBox(height: 14),
+          _replayControls(context),
+          const SizedBox(height: 28),
+          _statsPanel(context),
+          const SizedBox(height: 12),
+          _specRows(context),
+          const SizedBox(height: 32),
+          _SectionHeader(
+            title: 'Foto aktivitas',
+            trailing: OutlinedButton(
+              onPressed: _pickPhoto,
+              style: _outlineStyle(context, accent: true),
+              child: const Text('Tambah foto'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _photoPanel(context),
+          const SizedBox(height: 10),
+          _photoActions(context),
+          const SizedBox(height: 28),
+          _kudosShareRow(context),
+          const SizedBox(height: 32),
+          const _SectionHeader(title: 'Profil elevasi'),
+          const SizedBox(height: 12),
+          _elevationPanel(context),
+          const SizedBox(height: 32),
+          const _SectionHeader(title: 'Split per kilometer'),
+          const SizedBox(height: 12),
+          _splitsPanel(context, splits),
+          const SizedBox(height: 20),
+          Text(
+            '${_activity.mode.label} · ${_activity.sourceLabel} · '
+            'peta © OpenStreetMap contributors',
+            style: TextStyle(
+              color: scheme.onSurfaceVariant,
+              fontSize: 11.5,
+              height: 1.4,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _photoWidget() {
-    if (_activity.hasSamplePhoto) {
-      return const Stack(
-        fit: StackFit.expand,
-        children: [
-          SamplePhotoArtwork(),
-          Positioned(
-            left: 12,
-            bottom: 12,
-            child: Chip(
-              visualDensity: VisualDensity.compact,
-              label: Text('Foto contoh'),
-            ),
-          ),
-        ],
-      );
-    }
-    if (_activity.hasPhoto) {
-      return Image.file(
-        File(_activity.photoPath!),
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => const SamplePhotoArtwork(),
-      );
-    }
-    return Container(
-      color: AppColors.forest.withValues(alpha: 0.10),
-      child: const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+  Widget _header(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            KayuhLogo(size: 64),
-            SizedBox(height: 10),
-            Text(
-              'Belum ada foto aktivitas',
-              style: TextStyle(fontWeight: FontWeight.w900),
+            Transform.rotate(
+              angle: math.pi / 4,
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  color: AppColors.signOrange,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
             ),
-            Text('Pilih foto dari HP atau pakai foto contoh.'),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                '${_activity.mode.label.toUpperCase()} · '
+                '${formatDateTime(_activity.startTime).toUpperCase()}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.4,
+                ),
+              ),
+            ),
           ],
         ),
-      ),
+        const SizedBox(height: 10),
+        Text(
+          _activity.title,
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+            height: 1.15,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _activity.sourceLabel,
+          style: TextStyle(
+            color: scheme.onSurfaceVariant,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Satu sel statistik pada panel data.
+class _Stat {
+  final String label;
+  final String value;
+  final String unit;
+  final bool accent;
+
+  const _Stat({
+    required this.label,
+    required this.value,
+    this.unit = '',
+    this.accent = false,
+  });
+}
+
+/// Judul bagian: teks tegas + aksi opsional di kanan.
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final Widget? trailing;
+
+  const _SectionHeader({required this.title, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ),
+        if (trailing != null) trailing!,
+      ],
     );
   }
 }
