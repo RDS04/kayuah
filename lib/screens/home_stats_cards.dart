@@ -75,41 +75,27 @@ extension _HomeStatsCards on HomeScreenState {
                   SizedBox(
                     width: 220,
                     height: 215,
-                    child: CustomPaint(
-                      painter: _HealthStadiumRingsPainter(
-                        fractions: selectedIsFuture
-                            ? const [0, 0, 0]
-                            : [calorieFraction, stepsFraction, activeFraction],
-                        colors: const [
-                          Color(0xFFFF4D2D),
-                          Color(0xFF8CE02C),
-                          Color(0xFF25B5F5),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 52,
-                    left: 58,
-                    child: _trackBadge(
-                      const Color(0xFFFF4D2D),
-                      Icons.local_fire_department,
-                    ),
-                  ),
-                  Positioned(
-                    top: 72,
-                    left: 78,
-                    child: _trackBadge(
-                      const Color(0xFF8CE02C),
-                      Icons.directions_run,
-                    ),
-                  ),
-                  Positioned(
-                    top: 93,
-                    left: 98,
-                    child: _trackBadge(
-                      const Color(0xFF25B5F5),
-                      Icons.access_time_filled,
+                    child: AnimatedBuilder(
+                      animation: _healthSweepController,
+                      builder: (context, _) {
+                        return CustomPaint(
+                          painter: _HealthStadiumRingsPainter(
+                            fractions: [
+                              _animatedTrackFraction(
+                                  selectedIsFuture ? 0 : calorieFraction),
+                              _animatedTrackFraction(
+                                  selectedIsFuture ? 0 : stepsFraction),
+                              _animatedTrackFraction(
+                                  selectedIsFuture ? 0 : activeFraction),
+                            ],
+                            colors: const [
+                              Color(0xFFFF4D2D),
+                              Color(0xFF8CE02C),
+                              Color(0xFF25B5F5),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   ),
                   Positioned(
@@ -266,30 +252,6 @@ extension _HomeStatsCards on HomeScreenState {
     );
   }
 
-  Widget _trackBadge(Color color, IconData icon) {
-    return Transform.rotate(
-      angle: -0.72,
-      child: Container(
-        width: 24,
-        height: 18,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(99),
-          boxShadow: [
-            BoxShadow(
-              color: color.withValues(alpha: 0.35),
-              blurRadius: 4,
-            ),
-          ],
-        ),
-        child: Transform.rotate(
-          angle: 0.72,
-          child: Icon(icon, color: Colors.white, size: 12),
-        ),
-      ),
-    );
-  }
-
   Widget _healthStatColumn({
     required IconData icon,
     required Color color,
@@ -424,4 +386,85 @@ extension _HomeStatsCards on HomeScreenState {
       ),
     );
   }
+}
+
+class _ActivityRingsPainter extends CustomPainter {
+  final List<double> fractions;
+  final List<Color> colors;
+  final Color trackColor;
+  final bool future;
+  final double strokeWidth;
+  final double gap;
+
+  const _ActivityRingsPainter({
+    required this.fractions,
+    required this.colors,
+    required this.trackColor,
+    required this.future,
+    this.strokeWidth = 17,
+    this.gap = 7,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    var radius = size.shortestSide / 2 - strokeWidth / 2 - 2;
+
+    if (future) {
+      canvas.save();
+      canvas.clipPath(
+        Path()..addOval(Rect.fromCircle(center: center, radius: radius)),
+      );
+      final hatchPaint = Paint()
+        ..color = trackColor.withValues(alpha: 0.65)
+        ..strokeWidth = 1.4;
+      for (var x = -size.height; x < size.width + size.height; x += 9) {
+        canvas.drawLine(
+          Offset(x, size.height),
+          Offset(x + size.height, 0),
+          hatchPaint,
+        );
+      }
+      canvas.restore();
+    }
+
+    for (var i = 0; i < fractions.length; i++) {
+      final rect = Rect.fromCircle(center: center, radius: radius);
+      canvas.drawArc(
+        rect,
+        0,
+        math.pi * 2,
+        false,
+        Paint()
+          ..color = trackColor.withValues(alpha: future ? 0.45 : 0.75)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..strokeCap = StrokeCap.round,
+      );
+      final fraction = future ? 0.0 : fractions[i].clamp(0.0, 1.0);
+      if (fraction > 0) {
+        canvas.drawArc(
+          rect,
+          -math.pi / 2,
+          math.pi * 2 * fraction,
+          false,
+          Paint()
+            ..color = colors[i]
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = strokeWidth
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+      radius -= strokeWidth + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ActivityRingsPainter oldDelegate) =>
+      oldDelegate.fractions != fractions ||
+      oldDelegate.colors != colors ||
+      oldDelegate.trackColor != trackColor ||
+      oldDelegate.future != future ||
+      oldDelegate.strokeWidth != strokeWidth ||
+      oldDelegate.gap != gap;
 }

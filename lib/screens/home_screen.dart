@@ -40,12 +40,14 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => HomeScreenState();
 }
 
-class HomeScreenState extends State<HomeScreen> {
+class HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
   List<ActivityModel> _activities = [];
   List<DailyStat> _weekStats = [];
   DateTime _selectedDay = dateOnly(DateTime.now());
   bool _loading = true;
   final Set<int> _likedIds = <int>{};
+  late final AnimationController _healthSweepController;
 
   WeatherInfo? _weather;
   bool _weatherLoading = true;
@@ -54,8 +56,32 @@ class HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _healthSweepController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1900),
+    );
     reload();
     _loadWeather();
+  }
+
+  @override
+  void dispose() {
+    _healthSweepController.dispose();
+    super.dispose();
+  }
+
+  double _animatedTrackFraction(double target) {
+    final clamped = target.clamp(0.0, 1.0);
+    final t = _healthSweepController.value;
+    if (t <= 0.48) {
+      return Curves.easeInOutSine.transform((t / 0.48).clamp(0.0, 1.0));
+    }
+    if (t <= 0.56) {
+      return 1.0;
+    }
+    final back =
+        Curves.easeInOutCubic.transform(((t - 0.56) / 0.44).clamp(0.0, 1.0));
+    return 1.0 + (clamped - 1.0) * back;
   }
 
   Future<void> reload() async {
@@ -69,6 +95,7 @@ class HomeScreenState extends State<HomeScreen> {
       _weekStats = results[1] as List<DailyStat>;
       _loading = false;
     });
+    _healthSweepController.forward(from: 0);
   }
 
   Future<void> _loadWeather() async {

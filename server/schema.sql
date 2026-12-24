@@ -31,3 +31,18 @@ CREATE TABLE IF NOT EXISTS activities (
     FOREIGN KEY (user_id) REFERENCES users(id)
     ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS offline_maps (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  area_id VARCHAR(120) NOT NULL,
+  name VARCHAR(180) NOT NULL,
+  detail VARCHAR(255) NOT NULL,
+  size_mb DOUBLE NOT NULL DEFAULT 0,
+  downloaded_at DATETIME NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_offline_user_area (user_id, area_id),
+  CONSTRAINT fk_offline_maps_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE CASCADE
+);

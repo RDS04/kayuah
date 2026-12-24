@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/activity_mode.dart';
+import '../services/auth_service.dart';
+import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/kayuh_widgets.dart';
@@ -17,9 +19,11 @@ import '../widgets/kayuh_widgets.dart';
 part 'offline_map_models.dart';
 part 'offline_map_cards.dart';
 part 'offline_map_explore.dart';
+part 'offline_map_storage.dart';
 
 class OfflineMapScreen extends StatefulWidget {
-  const OfflineMapScreen({super.key});
+  final AppSettings? settings;
+  const OfflineMapScreen({super.key, this.settings});
 
   @override
   State<OfflineMapScreen> createState() => _OfflineMapScreenState();
@@ -62,6 +66,14 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
     _loadStoredAreas();
     _checkConnectivity();
     _loadCurrentPos();
+  }
+
+  @override
+  void didUpdateWidget(OfflineMapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.settings?.userId != widget.settings?.userId) {
+      _loadStoredAreas();
+    }
   }
 
   @override
@@ -205,7 +217,8 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
       });
       return;
     }
-    _searchDebounce = Timer(const Duration(milliseconds: 450), () {
+    setState(() => _searchingOnline = true);
+    _searchDebounce = Timer(const Duration(milliseconds: 380), () {
       _searchOnline(trimmed);
     });
   }
@@ -213,47 +226,49 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
   Future<void> _searchOnline(String query) async {
     if (query.isEmpty) return;
     setState(() => _searchingOnline = true);
-    try {
-      final uri = Uri.parse(
-        'https://nominatim.openstreetmap.org/search'
-        '?q=${Uri.encodeQueryComponent(query)}'
-        '&format=jsonv2&limit=10&addressdetails=1',
-      );
-      final response = await http.get(
-        uri,
-        headers: const {'User-Agent': 'kayuh-flutter-app/1.1'},
-      ).timeout(const Duration(seconds: 8));
-      if (!mounted || _query.trim() != query) return;
-      if (response.statusCode == 200) {
-        if (!_isOnline) setState(() => _isOnline = true);
-        final decoded = jsonDecode(response.body) as List;
-        final mapped = <_OfflineLocation>[];
-        for (final raw in decoded) {
-          final item = Map<String, dynamic>.from(raw as Map);
-          final lat = double.tryParse('${item['lat']}');
-          final lng = double.tryParse('${item['lon']}');
-          if (lat == null || lng == null) continue;
-          final displayName = (item['display_name'] as String?) ?? query;
-          final parts = displayName.split(',').map((e) => e.trim()).toList();
-          final title = (item['name'] as String?)?.trim().isNotEmpty == true
-              ? (item['name'] as String).trim()
-              : parts.first;
-          final region = parts.length > 1
-              ? parts.skip(1).take(3).join(', ')
-              : 'Indonesia';
-          mapped.add(
-            _OfflineLocation(
-              id: 'osm_${item['place_id'] ?? '${lat}_$lng'}',
-              name: title,
-              region: region,
-              lat: lat,
-              lng: lng,
-              baseSizeMb: 28,
-            ),
-          );
+    if (_currentPos == null) {
+      try {
+        final last = await Geolocator.getLastKnownPosition();
+        if (last != null && mounted) {
+          _currentPos = LatLng(last.latitude, last.longitude);
         }
-        setState(() => _onlineResults = mapped);
+      } catch (_) {}
+    }
+    final origin = _currentPos ?? _padang;
+    try {
+      final results = await Future.wait([
+        _searchPhoton(query, origin),
+        _searchNominatim(query, origin, bounded: true),
+        _searchNominatim(query, origin, bounded: false),
+      ]);
+      if (!mounted || _query.trim() != query) return;
+
+      final all = <_OfflineLocation>[];
+      final seen = <String>{};
+      for (final list in [results[1], results[0], results[2]]) {
+        for (final item in list) {
+          final key =
+              '${item.name.toLowerCase()}_${item.lat.toStringAsFixed(3)}_${item.lng.toStringAsFixed(3)}';
+          if (seen.add(key)) all.add(item);
+        }
       }
+
+      double distOf(_OfflineLocation loc) => Geolocator.distanceBetween(
+            origin.latitude,
+            origin.longitude,
+            loc.lat,
+            loc.lng,
+          );
+
+      // Utamakan hasil dalam radius 80 km dari posisi GPS HP saat ini.
+      var nearby = all.where((e) => distOf(e) <= 80000).toList();
+      if (nearby.isEmpty) nearby = all;
+
+      nearby.sort((a, b) => distOf(a).compareTo(distOf(b)));
+      if (nearby.isNotEmpty && !_isOnline) {
+        setState(() => _isOnline = true);
+      }
+      setState(() => _onlineResults = nearby.take(15).toList());
     } catch (_) {
       // Tetap gunakan hasil katalog lokal bila sedang offline.
     } finally {
@@ -261,31 +276,113 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
     }
   }
 
-  Future<void> _loadStoredAreas() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('offlineStoredAreasV2');
-    List<_StoredArea> areas;
-    if (raw == null) {
-      areas = [];
-    } else {
-      final decoded = jsonDecode(raw) as List;
-      areas = decoded
-          .map((e) => _StoredArea.fromMap(Map<String, dynamic>.from(e as Map)))
-          .toList();
+  Future<List<_OfflineLocation>> _searchPhoton(
+    String query,
+    LatLng origin,
+  ) async {
+    try {
+      final uri = Uri.parse(
+        'https://photon.komoot.io/api/'
+        '?q=${Uri.encodeQueryComponent(query)}'
+        '&lat=${origin.latitude}&lon=${origin.longitude}&limit=10',
+      );
+      final response = await http
+          .get(uri, headers: const {'User-Agent': 'kayuh-flutter-app/1.1'})
+          .timeout(const Duration(seconds: 7));
+      if (response.statusCode != 200) return const [];
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final features = decoded['features'] as List? ?? const [];
+      final out = <_OfflineLocation>[];
+      for (final raw in features) {
+        final f = Map<String, dynamic>.from(raw as Map);
+        final coords = f['geometry']?['coordinates'] as List?;
+        final props = Map<String, dynamic>.from((f['properties'] as Map?) ?? {});
+        if (coords == null || coords.length < 2) continue;
+        final lng = (coords[0] as num).toDouble();
+        final lat = (coords[1] as num).toDouble();
+        final name = (props['name'] as String?)?.trim() ??
+            (props['street'] as String?)?.trim() ??
+            query;
+        final sub = [
+          props['street'],
+          props['district'] ?? props['locality'],
+          props['city'] ?? props['county'],
+          props['state'],
+        ]
+            .whereType<String>()
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty && e.toLowerCase() != name.toLowerCase())
+            .toSet()
+            .take(3)
+            .join(', ');
+        out.add(
+          _OfflineLocation(
+            id: 'ph_${props['osm_id'] ?? '${lat}_$lng'}',
+            name: name,
+            region: sub.isEmpty ? 'OpenStreetMap' : sub,
+            lat: lat,
+            lng: lng,
+            baseSizeMb: 28,
+          ),
+        );
+      }
+      return out;
+    } catch (_) {
+      return const [];
     }
-    if (!mounted) return;
-    setState(() {
-      _storedAreas = areas;
-      _loading = false;
-    });
   }
 
-  Future<void> _saveStoredAreas([List<_StoredArea>? areas]) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      'offlineStoredAreasV2',
-      jsonEncode((areas ?? _storedAreas).map((a) => a.toMap()).toList()),
-    );
+  Future<List<_OfflineLocation>> _searchNominatim(
+    String query,
+    LatLng origin, {
+    required bool bounded,
+  }) async {
+    try {
+      final delta = bounded ? 0.50 : 2.0;
+      final minLon = origin.longitude - delta;
+      final maxLon = origin.longitude + delta;
+      final minLat = origin.latitude - delta;
+      final maxLat = origin.latitude + delta;
+      final uri = Uri.parse(
+        'https://nominatim.openstreetmap.org/search'
+        '?q=${Uri.encodeQueryComponent(query)}'
+        '&format=jsonv2&limit=10&addressdetails=1&accept-language=id'
+        '&viewbox=$minLon,$maxLat,$maxLon,$minLat&bounded=${bounded ? 1 : 0}',
+      );
+      final response = await http
+          .get(uri, headers: const {'User-Agent': 'kayuh-flutter-app/1.1'})
+          .timeout(const Duration(seconds: 7));
+      if (response.statusCode != 200) return const [];
+      final decoded = jsonDecode(response.body) as List;
+      final mapped = <_OfflineLocation>[];
+      for (final raw in decoded) {
+        final item = Map<String, dynamic>.from(raw as Map);
+        final lat = double.tryParse('${item['lat']}');
+        final lng = double.tryParse('${item['lon']}');
+        if (lat == null || lng == null) continue;
+        final displayName = (item['display_name'] as String?) ?? query;
+        final parts = displayName.split(',').map((e) => e.trim()).toList();
+        final title = (item['name'] as String?)?.trim().isNotEmpty == true
+            ? (item['name'] as String).trim()
+            : parts.first;
+        final region = parts.length > 1
+            ? parts.skip(1).take(3).join(', ')
+            : 'Indonesia';
+        mapped.add(
+          _OfflineLocation(
+            id: 'osm_${item['place_id'] ?? '${lat}_$lng'}',
+            name: title,
+            region: region,
+            lat: lat,
+            lng: lng,
+            baseSizeMb: 28,
+          ),
+        );
+      }
+      return mapped;
+    } catch (_) {
+      return const [];
+    }
   }
 
   double get _usedMb =>
@@ -318,65 +415,26 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
     });
   }
 
-  /// Simulasi unduhan.
-  ///
-  /// UI, progres, dan status tersimpan nyata di aplikasi; tile peta
-  /// sungguhan belum diunduh. Tile offline nantinya harus dirender
-  /// sendiri dari data OpenStreetMap atau berasal dari penyedia yang
-  /// mengizinkan offline. Jangan bulk-download tile.openstreetmap.org.
-  void _startDownload(_OfflineLocation location) {
-    _timers[location.id]?.cancel();
-    setState(() => _progress[location.id] = 0);
-    _timers[location.id] = Timer.periodic(
-      const Duration(milliseconds: 120),
-      (timer) async {
-        if (!mounted) {
-          timer.cancel();
-          return;
-        }
-        final next = (_progress[location.id] ?? 0) + 0.045;
-        if (next < 1) {
-          setState(() => _progress[location.id] = next);
-          return;
-        }
-        timer.cancel();
-        final area = _StoredArea(
-          id: location.id,
-          name: location.name,
-          detail:
-              '25Ã—25 km Â· ${_detailLevel.zoomLabel} Â· diperbarui ${formatDate(DateTime.now())}',
-          sizeMb: location.sizeFor(_detailLevel),
-          downloadedAt: DateTime.now(),
-        );
-        setState(() {
-          _progress.remove(location.id);
-          _storedAreas = [
-            area,
-            ..._storedAreas.where((stored) => stored.id != location.id),
-          ];
-        });
-        await _saveStoredAreas();
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Area ${location.name} masuk Area tersimpan (simulasi unduhan).',
-            ),
-          ),
-        );
-      },
-    );
+  void _resetSearch() {
+    FocusScope.of(context).unfocus();
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _onlineResults = [];
+      _searchingOnline = false;
+      _selected = null;
+      _routePoints = [];
+      _routeDistanceMeters = null;
+      _routeDurationSeconds = null;
+      _routing = false;
+    });
+    final target = _currentPos ?? _padang;
+    try {
+      _mapController.moveAndRotate(target, 14.5, 0);
+    } catch (_) {}
   }
 
-  Future<void> _deleteArea(_StoredArea area) async {
-    _timers[area.id]?.cancel();
-    setState(() {
-      _storedAreas =
-          _storedAreas.where((stored) => stored.id != area.id).toList();
-      _progress.remove(area.id);
-    });
-    await _saveStoredAreas();
-  }
   void _updateState(VoidCallback fn) => setState(fn);
 
 

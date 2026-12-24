@@ -8,6 +8,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   Database? _db;
+  int activeUserId = 0;
 
   Future<Database> get database async {
     _db ??= await _open();
@@ -18,13 +19,13 @@ class DatabaseHelper {
     final dir = await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'kayuh.db'),
-      version: 2,
+      version: 3,
       onCreate: (db, version) async {
         await _createActivitiesTable(db);
         await _createMetaTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        // Migrasi aman dari versi 1: tambah kolom baru tanpa menghapus
+        // Migrasi aman dari versi lama: tambah kolom baru tanpa menghapus
         // aktivitas lama pengguna.
         if (oldVersion < 2) {
           await _addColumnIfMissing(
@@ -40,6 +41,13 @@ class DatabaseHelper {
           );
           await _createMetaTable(db);
         }
+        if (oldVersion < 3) {
+          await _addColumnIfMissing(
+            db,
+            'userId',
+            'INTEGER NOT NULL DEFAULT 0',
+          );
+        }
       },
     );
   }
@@ -48,6 +56,7 @@ class DatabaseHelper {
     await db.execute('''
       CREATE TABLE activities (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL DEFAULT 0,
         title TEXT NOT NULL,
         sportType TEXT NOT NULL,
         startTime TEXT NOT NULL,
@@ -89,15 +98,17 @@ class DatabaseHelper {
 
   Future<int> insertActivity(ActivityModel activity) async {
     final db = await database;
-    return db.insert('activities', activity.toMap());
+    final map = activity.toMap()..['userId'] = activeUserId;
+    return db.insert('activities', map);
   }
 
   Future<void> updateActivity(ActivityModel activity) async {
     if (activity.id == null) return;
     final db = await database;
+    final map = activity.toMap()..['userId'] = activeUserId;
     await db.update(
       'activities',
-      activity.toMap(),
+      map,
       where: 'id = ?',
       whereArgs: [activity.id],
     );
@@ -105,7 +116,12 @@ class DatabaseHelper {
 
   Future<List<ActivityModel>> getAllActivities() async {
     final db = await database;
-    final rows = await db.query('activities', orderBy: 'startTime DESC');
+    final rows = await db.query(
+      'activities',
+      where: 'userId = ?',
+      whereArgs: [activeUserId],
+      orderBy: 'startTime DESC',
+    );
     return rows.map(ActivityModel.fromMap).toList();
   }
 

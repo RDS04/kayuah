@@ -10,6 +10,7 @@ import 'screens/home_screen.dart';
 import 'screens/offline_map_screen.dart';
 import 'screens/record_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/database_helper.dart';
 import 'services/settings_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/kayuh_widgets.dart';
@@ -42,6 +43,7 @@ class _KayuhAppState extends State<KayuhApp> {
     final prefs = await SharedPreferences.getInstance();
     final settings = await const SettingsService().load();
     if (!mounted) return;
+    DatabaseHelper.instance.activeUserId = settings.userId;
     setState(() {
       // Migrasi dari kunci lama `isDark`; bawaan baru adalah Pagi cerah.
       _isSenja = prefs.getBool('modeSenja') ?? prefs.getBool('isDark') ?? false;
@@ -56,6 +58,7 @@ class _KayuhAppState extends State<KayuhApp> {
   }
 
   Future<void> _setSettings(AppSettings settings) async {
+    DatabaseHelper.instance.activeUserId = settings.userId;
     setState(() => _settings = settings);
     await const SettingsService().save(settings);
   }
@@ -245,7 +248,7 @@ class _MainShellState extends State<MainShell> {
         key: _historyKey,
         settings: widget.settings,
       ),
-      const OfflineMapScreen(),
+      OfflineMapScreen(settings: widget.settings),
       DeviceProfileScreen(
         key: _profileKey,
         isSenja: widget.isSenja,

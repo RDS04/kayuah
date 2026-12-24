@@ -12,55 +12,122 @@ extension _TargetWeightContent on _TargetWeightSheetState {
         maxHeight: MediaQuery.sizeOf(context).height * 0.94,
       ),
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        color: scheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      child: KayuhBackground(
-        seed: 1,
-        child: Column(
-          children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 44,
-              height: 5,
-              decoration: BoxDecoration(
-                color: scheme.outline,
-                borderRadius: BorderRadius.circular(99),
-              ),
+      child: Column(
+        children: [
+          const SizedBox(height: 10),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: scheme.outlineVariant,
+              borderRadius: BorderRadius.circular(99),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 12, 4),
-              child: Row(
-                children: [
-                  const KayuhLogo(size: 42),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Target & Berat Badan',
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w900,
-                          ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
+            child: Row(
+              children: [
+                const KayuhLogo(size: 38),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Target & Berat Badan',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.3,
                         ),
-                        Text('Atur cincin dan rencana turun beratmu'),
-                      ],
-                    ),
+                      ),
+                      Text(
+                        'Atur cincin harian dan proyeksi targetmu',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    tooltip: 'Tutup',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
+                ),
+                IconButton(
+                  tooltip: 'Tutup',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
             ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                children: [
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+              children: [
+                Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF141916),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'PROYEKSI RENCANA',
+                              style: TextStyle(
+                                color: Colors.white60,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.1,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              '${formatDecimal(_currentWeight, digits: 1)} kg → ${formatDecimal(_targetWeight, digits: 1)} kg',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w900,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              weeks == null
+                                  ? 'Target berat tercapai atau seimbang'
+                                  : 'Estimasi ±${weeks.ceil()} minggu · ${formatDecimal(_kgPerWeek, digits: 2)} kg/minggu',
+                              style: const TextStyle(
+                                color: AppColors.signOrangeSoft,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: AppColors.signOrange.withValues(alpha: 0.20),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.monitor_weight_outlined,
+                          color: AppColors.signOrangeSoft,
+                          size: 24,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                   _sectionCard(
                     section: TargetSection.kalori,
                     title: 'Target kalori terbakar',
@@ -103,10 +170,13 @@ extension _TargetWeightContent on _TargetWeightSheetState {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Setara ${formatNumber(_dailyCalories)} kkal/hari Â· '
+                          'Setara ${formatNumber(_dailyCalories)} kkal/hari · '
                           '${formatNumber(_weeklyCalories)} kkal/minggu. '
-                          'Rentang aktif yang lebih realistis biasanya 400â€“800 kkal/hari.',
-                          style: TextStyle(color: scheme.onSurfaceVariant),
+                          'Rentang aktif realistis biasanya 400–800 kkal/hari.',
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
+                            fontSize: 12.5,
+                          ),
                         ),
                         if (aggressive) ...[
                           const SizedBox(height: 12),
@@ -406,7 +476,6 @@ extension _TargetWeightContent on _TargetWeightSheetState {
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 }

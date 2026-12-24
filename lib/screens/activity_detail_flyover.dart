@@ -21,6 +21,8 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
   double _smoothHeadingDeg = 0;
   Duration _lastElapsed = Duration.zero;
   bool _playing = true;
+  bool _mapReady = false;
+  bool _satellite = true;
 
   @override
   void initState() {
@@ -31,19 +33,21 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
     _controller = AnimationController(
       vsync: this,
       duration: Duration(seconds: durationSec),
-    )
-      ..addListener(_onTick)
-      ..addStatusListener((status) {
-        if (status == AnimationStatus.completed && mounted) {
-          setState(() => _playing = false);
-        }
-      })
-      ..forward();
+    )..addListener(_onTick);
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() => _playing = false);
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _controller.forward();
+    });
   }
 
   void _onTick() {
     if (!mounted) return;
     setState(() {});
+    if (!_mapReady) return;
     final pt = _currentPoint;
     if (pt == null) return;
     final elapsed = _controller.lastElapsedDuration ?? Duration.zero;
@@ -58,7 +62,7 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
     _smoothHeadingDeg += diff * (1.0 - math.exp(-3.6 * dt));
 
     try {
-      _mapController.moveAndRotate(pt, 16.2, -_smoothHeadingDeg);
+      _mapController.moveAndRotate(pt, 16.0, -_smoothHeadingDeg);
     } catch (_) {}
   }
 
@@ -133,7 +137,7 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
     final traveled = _traveled;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A1118),
+      backgroundColor: const Color(0xFF0E1720),
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -141,43 +145,68 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
             child: Transform(
               alignment: Alignment.center,
               transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.0016)
-                ..rotateX(-0.60),
+                ..setEntry(3, 2, 0.0015)
+                ..rotateX(-0.56),
               child: Transform.scale(
-                scale: 1.58,
+                scale: 1.56,
                 child: FlutterMap(
                   mapController: _mapController,
                   options: MapOptions(
                     initialCenter: start,
-                    initialZoom: 16.2,
+                    initialZoom: 16.0,
+                    backgroundColor: const Color(0xFF14202B),
+                    onMapReady: () {
+                      _mapReady = true;
+                      try {
+                        _mapController.moveAndRotate(
+                          curr ?? start,
+                          16.0,
+                          -_smoothHeadingDeg,
+                        );
+                      } catch (_) {}
+                    },
                     interactionOptions: const InteractionOptions(
                       flags: InteractiveFlag.none,
                     ),
                   ),
                   children: [
                     TileLayer(
-                      urlTemplate:
-                          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                      urlTemplate: _satellite
+                          ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+                          : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                       userAgentPackageName: 'com.kayuh.kayuh',
+                      errorTileCallback: (_, __, ___) {
+                        if (_satellite && mounted) {
+                          setState(() => _satellite = false);
+                        }
+                      },
                     ),
-                    TileLayer(
-                      urlTemplate:
-                          'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-                      userAgentPackageName: 'com.kayuh.kayuh',
-                    ),
-                    if (traveled.length > 1)
+                    if (_satellite)
+                      TileLayer(
+                        urlTemplate:
+                            'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+                        userAgentPackageName: 'com.kayuh.kayuh',
+                      ),
+                    if (route.length > 1)
                       PolylineLayer(
                         polylines: [
                           Polyline(
-                            points: traveled,
-                            strokeWidth: 9.5,
-                            color: Colors.black.withValues(alpha: 0.65),
+                            points: route,
+                            strokeWidth: 4,
+                            color: Colors.white.withValues(alpha: 0.35),
                           ),
-                          Polyline(
-                            points: traveled,
-                            strokeWidth: 6.5,
-                            color: AppColors.signOrange,
-                          ),
+                          if (traveled.length > 1) ...[
+                            Polyline(
+                              points: traveled,
+                              strokeWidth: 9.5,
+                              color: Colors.black.withValues(alpha: 0.65),
+                            ),
+                            Polyline(
+                              points: traveled,
+                              strokeWidth: 6.5,
+                              color: AppColors.signOrange,
+                            ),
+                          ],
                         ],
                       ),
                     MarkerLayer(
@@ -231,7 +260,7 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
             top: 0,
             left: 0,
             right: 0,
-            height: MediaQuery.sizeOf(context).height * 0.28,
+            height: MediaQuery.sizeOf(context).height * 0.25,
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -239,8 +268,8 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      const Color(0xFF0A1118),
-                      const Color(0xFF162230).withValues(alpha: 0.72),
+                      const Color(0xFF0E1720),
+                      const Color(0xFF162230).withValues(alpha: 0.65),
                       Colors.transparent,
                     ],
                   ),
@@ -295,6 +324,21 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
                         radius: 20,
                         backgroundColor: Colors.white,
                         child: IconButton(
+                          tooltip: _satellite ? 'Peta jalan' : 'Peta satelit',
+                          onPressed: () =>
+                              setState(() => _satellite = !_satellite),
+                          icon: Icon(
+                            _satellite ? Icons.map_outlined : Icons.layers,
+                            color: AppColors.asphalt,
+                            size: 19,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundColor: Colors.white,
+                        child: IconButton(
                           onPressed: _togglePlayPause,
                           icon: Icon(
                             _playing ? Icons.pause : Icons.play_arrow,
@@ -312,8 +356,11 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.65),
+                      color: Colors.black.withValues(alpha: 0.72),
                       borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
                     ),
                     child: Text(
                       '${formatDistance(widget.activity.distanceMeters * _controller.value)}  ·  '

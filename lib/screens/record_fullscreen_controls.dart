@@ -2,7 +2,6 @@ part of 'record_screen.dart';
 
 extension _RecordFullscreenControls on _RecordScreenState {
   Widget _buildFullscreenBottomBar(RecordingController c) {
-    final scheme = Theme.of(context).colorScheme;
     final canStart = c.state == RecordingState.idle;
     final canResume =
         c.state == RecordingState.paused || c.state == RecordingState.autoPaused;
@@ -12,127 +11,138 @@ extension _RecordFullscreenControls on _RecordScreenState {
       left: 12,
       right: 12,
       bottom: 14,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: scheme.surface.withValues(alpha: 0.94),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: scheme.outlineVariant.withValues(alpha: 0.65),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.14),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    _miniMetric(
-                      'Jarak',
-                      formatDistance(c.distanceMeters),
-                      highlight: true,
-                    ),
-                    _miniMetric('Waktu', formatDuration(c.elapsedSeconds)),
-                    _miniMetric(
-                      'Kecepatan',
-                      formatSpeed(c.currentSpeedKmh),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: canStart
-                            ? _startWithCountdown
-                            : (canResume ? c.resume : null),
-                        style: FilledButton.styleFrom(
-                          backgroundColor:
-                              canResume ? AppColors.forest : AppColors.signOrange,
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
-                        icon: const Icon(Icons.play_arrow, size: 19),
-                        label: Text(
-                          canResume ? 'Lanjut' : 'Mulai',
-                          style: const TextStyle(fontWeight: FontWeight.w900),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: canPause ? c.pause : null,
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                          side: BorderSide(
-                            color: canPause
-                                ? AppColors.signOrange
-                                : scheme.outlineVariant,
-                            width: 1.6,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
-                        icon: const Icon(Icons.pause, size: 18),
-                        label: const Text(
-                          'Jeda',
-                          style: TextStyle(fontWeight: FontWeight.w900),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _HoldToFinishButton(
-                        enabled: c.isActive,
-                        onCompleted: _finishImmediately,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF141916).withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.12),
           ),
-        ],
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.28),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IntrinsicHeight(
+              child: Row(
+                children: [
+                  _miniMetric(
+                    'JARAK',
+                    formatDistance(c.distanceMeters),
+                    highlight: true,
+                  ),
+                  VerticalDivider(
+                    width: 1,
+                    color: Colors.white.withValues(alpha: 0.14),
+                  ),
+                  _miniMetric('WAKTU', formatDuration(c.elapsedSeconds)),
+                  VerticalDivider(
+                    width: 1,
+                    color: Colors.white.withValues(alpha: 0.14),
+                  ),
+                  _miniMetric(
+                    'KECEPATAN',
+                    formatSpeed(c.currentSpeedKmh),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: canStart
+                        ? _startWithCountdown
+                        : (canResume ? c.resume : null),
+                    style: FilledButton.styleFrom(
+                      backgroundColor:
+                          canResume ? AppColors.forest : AppColors.signOrange,
+                      disabledBackgroundColor:
+                          Colors.white.withValues(alpha: 0.10),
+                      disabledForegroundColor: Colors.white38,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    icon: const Icon(Icons.play_arrow, size: 19),
+                    label: Text(
+                      canResume ? 'Lanjut' : 'Mulai',
+                      style: const TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: canPause ? c.pause : null,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      disabledForegroundColor: Colors.white38,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      side: BorderSide(
+                        color: canPause
+                            ? AppColors.signOrangeSoft
+                            : Colors.white.withValues(alpha: 0.16),
+                        width: 1.5,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    icon: const Icon(Icons.pause, size: 18),
+                    label: const Text(
+                      'Jeda',
+                      style: TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _HoldToFinishButton(
+                    enabled: c.isActive,
+                    onCompleted: _finishImmediately,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _miniMetric(String label, String value, {bool highlight = false}) {
-    final scheme = Theme.of(context).colorScheme;
     return Expanded(
       child: Column(
         children: [
           Text(
             label,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              color: scheme.onSurfaceVariant,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.1,
+              color: Colors.white60,
             ),
           ),
-          const SizedBox(height: 1),
+          const SizedBox(height: 3),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 15,
+              fontSize: 16,
               fontWeight: FontWeight.w900,
-              color: highlight ? AppColors.signOrange : scheme.onSurface,
+              color: highlight ? AppColors.signOrangeSoft : Colors.white,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],

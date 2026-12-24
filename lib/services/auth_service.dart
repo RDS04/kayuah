@@ -228,4 +228,73 @@ class AuthService {
       return const [];
     }
   }
+
+  /// Simpan area peta unduhan milik akun ke MySQL (`kayuah.offline_maps`).
+  Future<void> saveOfflineMap({
+    required String baseUrl,
+    required int userId,
+    required String areaId,
+    required String name,
+    required String detail,
+    required double sizeMb,
+    required DateTime downloadedAt,
+  }) async {
+    if (userId <= 0) return;
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$cleanBase/api/offline-maps');
+    try {
+      await http
+          .post(
+            uri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'userId': userId,
+              'areaId': areaId,
+              'name': name,
+              'detail': detail,
+              'sizeMb': sizeMb,
+              'downloadedAt': downloadedAt.toIso8601String(),
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {}
+  }
+
+  /// Ambil daftar area peta tersimpan milik akun dari MySQL (`kayuah.offline_maps`).
+  Future<List<Map<String, dynamic>>> fetchOfflineMaps({
+    required String baseUrl,
+    required int userId,
+  }) async {
+    if (userId <= 0) return const [];
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$cleanBase/api/offline-maps?userId=$userId');
+    try {
+      final response =
+          await http.get(uri).timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return const [];
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (data['ok'] != true || data['maps'] is! List) return const [];
+      return (data['maps'] as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Hapus area peta tersimpan milik akun dari MySQL (`kayuah.offline_maps`).
+  Future<void> deleteOfflineMap({
+    required String baseUrl,
+    required int userId,
+    required String areaId,
+  }) async {
+    if (userId <= 0) return;
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse(
+      '$cleanBase/api/offline-maps?userId=$userId&areaId=${Uri.encodeQueryComponent(areaId)}',
+    );
+    try {
+      await http.delete(uri).timeout(const Duration(seconds: 8));
+    } catch (_) {}
+  }
 }

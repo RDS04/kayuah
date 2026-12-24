@@ -16,7 +16,6 @@ import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/countdown_dialog.dart';
 import '../widgets/kayuh_widgets.dart';
-import '../widgets/stat_tile.dart';
 import 'activity_detail_screen.dart';
 import 'live_tracking_screen.dart';
 

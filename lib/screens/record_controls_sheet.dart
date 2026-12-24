@@ -134,51 +134,42 @@ extension _RecordControlsSheet on _RecordScreenState {
                                 },
                         ),
                         const SizedBox(height: 14),
-                        GridView.count(
-                          crossAxisCount: 3,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
-                          childAspectRatio: 1.28,
-                          children: [
-                            StatTile(
-                              label: 'Jarak',
-                              value: formatDistance(c.distanceMeters),
-                              icon: Icons.route,
-                              valueColor: AppColors.signOrange,
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .outlineVariant,
                             ),
-                            StatTile(
-                              label: 'Waktu',
-                              value: formatDuration(c.elapsedSeconds),
-                              icon: Icons.timer_outlined,
-                            ),
-                            StatTile(
-                              label: 'Kecepatan',
-                              value: formatSpeed(c.currentSpeedKmh),
-                              icon: Icons.speed,
-                            ),
-                            StatTile(
-                              label: 'Rata-rata',
-                              value: formatSpeed(c.avgSpeedKmh),
-                              icon: Icons.show_chart,
-                            ),
-                            StatTile(
-                              label: 'Elevasi',
-                              value:
-                                  '${c.elevationGainMeters.toStringAsFixed(0)} m',
-                              icon: Icons.terrain_outlined,
-                            ),
-                            StatTile(
-                              label: c.mode.isVehicle ? 'Estimasi BBM' : 'Kalori',
-                              value: c.mode.isVehicle
-                                  ? '${formatDecimal(c.fuelLiters, digits: 2)} L'
-                                  : '${formatNumber(c.calories)} kkal',
-                              icon: c.mode.isVehicle
-                                  ? Icons.local_gas_station_outlined
-                                  : Icons.local_fire_department_outlined,
-                            ),
-                          ],
+                          ),
+                          child: Column(
+                            children: [
+                              _telemetryRow(context, [
+                                ('Jarak', formatDistance(c.distanceMeters), true),
+                                ('Waktu', formatDuration(c.elapsedSeconds), false),
+                                ('Kecepatan', formatSpeed(c.currentSpeedKmh), false),
+                              ]),
+                              Divider(
+                                height: 1,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .outlineVariant,
+                              ),
+                              _telemetryRow(context, [
+                                ('Rata-rata', formatSpeed(c.avgSpeedKmh), false),
+                                ('Elevasi', '${c.elevationGainMeters.toStringAsFixed(0)} m', false),
+                                (
+                                  c.mode.isVehicle ? 'BBM' : 'Kalori',
+                                  c.mode.isVehicle
+                                      ? '${formatDecimal(c.fuelLiters, digits: 2)} L'
+                                      : '${formatNumber(c.calories)} kkal',
+                                  false,
+                                ),
+                              ]),
+                            ],
+                          ),
                         ),
                         if (c.stoppedSeconds > 0) ...[
                           const SizedBox(height: 10),
@@ -327,5 +318,58 @@ extension _RecordControlsSheet on _RecordScreenState {
           },
         ),
       );
+  }
+
+  Widget _telemetryRow(
+    BuildContext context,
+    List<(String, String, bool)> items,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return IntrinsicHeight(
+      child: Row(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) VerticalDivider(width: 1, color: scheme.outlineVariant),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      items[i].$1.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.9,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        items[i].$2,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                          color: items[i].$3
+                              ? AppColors.signOrange
+                              : scheme.onSurface,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

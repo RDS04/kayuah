@@ -191,13 +191,13 @@ extension _OfflineMapExplore on _OfflineMapScreenState {
                         focusedBorder: InputBorder.none,
                         contentPadding:
                             const EdgeInsets.symmetric(horizontal: 12),
-                        suffixIcon: _query.isNotEmpty
+                        suffixIcon: (_query.isNotEmpty ||
+                                _selected != null ||
+                                _routePoints.isNotEmpty)
                             ? IconButton(
+                                tooltip: 'Reset pencarian',
                                 icon: const Icon(Icons.close, size: 18),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  _onQueryChanged('');
-                                },
+                                onPressed: _resetSearch,
                               )
                             : null,
                       ),
@@ -356,6 +356,13 @@ extension _OfflineMapExplore on _OfflineMapScreenState {
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (_, i) {
                     final loc = results[i];
+                    final origin = _currentPos ?? _OfflineMapScreenState._padang;
+                    final dist = Geolocator.distanceBetween(
+                      origin.latitude,
+                      origin.longitude,
+                      loc.lat,
+                      loc.lng,
+                    );
                     return ListTile(
                       dense: true,
                       leading: const Icon(
@@ -370,6 +377,14 @@ extension _OfflineMapExplore on _OfflineMapScreenState {
                         loc.region,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: Text(
+                        formatDistance(dist),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                       onTap: () => _pickDestination(loc),
                     );

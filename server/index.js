@@ -137,6 +137,22 @@ async function initDatabase() {
         ON DELETE CASCADE
     )
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS offline_maps (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      area_id VARCHAR(120) NOT NULL,
+      name VARCHAR(180) NOT NULL,
+      detail VARCHAR(255) NOT NULL,
+      size_mb DOUBLE NOT NULL DEFAULT 0,
+      downloaded_at DATETIME NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_offline_user_area (user_id, area_id),
+      CONSTRAINT fk_offline_maps_user
+        FOREIGN KEY (user_id) REFERENCES users(id)
+        ON DELETE CASCADE
+    )
+  `);
   console.log(`Terhubung ke MySQL database '${DB_CONFIG.database}'.`);
 }
 
@@ -378,6 +394,59 @@ const server = http.createServer(async (req, res) => {
         ]
       );
       return sendJson(res, 201, { ok: true, id: result.insertId });
+    }
+
+    if (req.method === 'GET' && parsedUrl.pathname === '/api/offline-maps') {
+      const userId = Number(parsedUrl.searchParams.get('userId') || 0);
+      if (!userId) {
+        return sendJson(res, 400, { ok: false, message: 'userId wajib diisi.' });
+      }
+      const [rows] = await pool.query(
+        'SELECT area_id, name, detail, size_mb, downloaded_at FROM offline_maps WHERE user_id = ? ORDER BY downloaded_at DESC',
+        [userId]
+      );
+      return sendJson(res, 200, { ok: true, maps: rows });
+    }
+
+    if (req.method === 'POST' && parsedUrl.pathname === '/api/offline-maps') {
+      const body = await readJsonBody(req);
+      const userId = Number(body.userId || 0);
+      const areaId = String(body.areaId || '').trim();
+      if (!userId || !areaId) {
+        return sendJson(res, 400, { ok: false, message: 'userId dan areaId wajib diisi.' });
+      }
+      const downloadedAt = new Date(body.downloadedAt || Date.now());
+      await pool.query(
+        `INSERT INTO offline_maps (user_id, area_id, name, detail, size_mb, downloaded_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           name = VALUES(name),
+           detail = VALUES(detail),
+           size_mb = VALUES(size_mb),
+           downloaded_at = VALUES(downloaded_at)`,
+        [
+          userId,
+          areaId,
+          String(body.name || 'Area Peta'),
+          String(body.detail || ''),
+          Number(body.sizeMb || 0),
+          downloadedAt,
+        ]
+      );
+      return sendJson(res, 201, { ok: true });
+    }
+
+    if (req.method === 'DELETE' && parsedUrl.pathname === '/api/offline-maps') {
+      const userId = Number(parsedUrl.searchParams.get('userId') || 0);
+      const areaId = String(parsedUrl.searchParams.get('areaId') || '').trim();
+      if (!userId || !areaId) {
+        return sendJson(res, 400, { ok: false, message: 'userId dan areaId wajib diisi.' });
+      }
+      await pool.query(
+        'DELETE FROM offline_maps WHERE user_id = ? AND area_id = ?',
+        [userId, areaId]
+      );
+      return sendJson(res, 200, { ok: true });
     }
 
     return sendJson(res, 404, { ok: false, message: 'Endpoint tidak ditemukan' });

@@ -336,6 +336,14 @@ extension _OfflineMapCards on _OfflineMapScreenState {
                 color: stored ? AppColors.signOrange : scheme.onSurfaceVariant,
               ),
             ),
+            IconButton(
+              tooltip: 'Reset pencarian',
+              onPressed: _resetSearch,
+              icon: Icon(
+                Icons.close,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
       ),

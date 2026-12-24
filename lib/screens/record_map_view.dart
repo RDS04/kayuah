@@ -226,22 +226,47 @@ extension _RecordMapView on _RecordScreenState {
                                 top: 12,
                                 left: 12,
                                 right: 72,
-                                child: KayuhCard(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .surface
-                                      .withValues(alpha: 0.94),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF141916)
+                                        .withValues(alpha: 0.90),
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.12),
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: 0.22),
+                                        blurRadius: 14,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 14,
                                     vertical: 11,
                                   ),
                                   child: Row(
                                     children: [
-                                      Icon(
-                                        c.isAutoPaused
-                                            ? Icons.traffic_outlined
-                                            : Icons.navigation_outlined,
-                                        color: AppColors.signOrange,
+                                      Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          color: (c.state == RecordingState.recording
+                                                  ? AppColors.signOrange
+                                                  : const Color(0xFF39C16C))
+                                              .withValues(alpha: 0.18),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: Icon(
+                                          c.isAutoPaused
+                                              ? Icons.traffic_outlined
+                                              : _iconForMode(c.mode),
+                                          color: c.state == RecordingState.recording
+                                              ? AppColors.signOrangeSoft
+                                              : const Color(0xFF4BE084),
+                                          size: 19,
+                                        ),
                                       ),
                                       const SizedBox(width: 10),
                                       Expanded(
@@ -250,19 +275,25 @@ extension _RecordMapView on _RecordScreenState {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              _guidanceTitle,
+                                              _guidanceTitle.toUpperCase(),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
+                                                color: Colors.white,
                                                 fontWeight: FontWeight.w900,
-                                                fontSize: 16,
+                                                fontSize: 12.5,
+                                                letterSpacing: 0.8,
                                               ),
                                             ),
+                                            const SizedBox(height: 2),
                                             Text(
                                               _guidanceSubtitle,
-                                              style: TextStyle(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                                fontSize: 12,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Colors.white70,
+                                                fontSize: 11.5,
+                                                height: 1.25,
                                               ),
                                             ),
                                           ],

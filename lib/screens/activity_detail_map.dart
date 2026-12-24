@@ -178,9 +178,7 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
                   _replaying ? Icons.pause : Icons.play_arrow,
                   size: 19,
                 ),
-                label: Text(
-                  _replaying ? 'Jeda putar ulang' : 'Putar ulang rute',
-                ),
+                label: const Text('Putar ulang 3D'),
               ),
             ),
             const SizedBox(width: 10),

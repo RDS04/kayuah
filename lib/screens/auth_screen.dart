@@ -113,6 +113,7 @@ class _AuthScreenState extends State<AuthScreen> {
               password: password,
             );
 
+      DatabaseHelper.instance.activeUserId = user.id;
       if (!isSignUp) {
         final remote = await _authService.fetchActivities(
           baseUrl: _serverUrl,
@@ -160,6 +161,7 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       final user = await GoogleOAuthService.signIn(baseUrl: _serverUrl);
+      DatabaseHelper.instance.activeUserId = user.id;
       final remote = await _authService.fetchActivities(
         baseUrl: _serverUrl,
         userId: user.id,
@@ -198,6 +200,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   void _handleGuest() {
+    DatabaseHelper.instance.activeUserId = 0;
     widget.onAuthenticated(
       widget.settings.copyWith(
         userId: 0,
