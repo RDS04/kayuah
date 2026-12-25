@@ -137,4 +137,196 @@ extension _OfflineMapStorage on _OfflineMapScreenState {
       );
     }
   }
+
+  Future<void> _initLiveLocationAndCompass() async {
+    _compassSub = CompassService.headingStream.listen((heading) {
+      _compassHeading = heading;
+    });
+    _ticker = createTicker(_onMapTick)..start();
+    try {
+      final perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        return;
+      }
+      final last = await Geolocator.getLastKnownPosition();
+      if (last != null && mounted) {
+        _updateState(() {
+          _currentPos = LatLng(last.latitude, last.longitude);
+          if (last.heading >= 0) _gpsHeading = last.heading;
+        });
+      }
+      _posSub = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 3,
+        ),
+      ).listen((pos) {
+        if (!mounted) return;
+        _updateState(() {
+          _currentPos = LatLng(pos.latitude, pos.longitude);
+          _gpsSpeedKmh = pos.speed < 0 ? 0 : pos.speed * 3.6;
+          if (pos.heading >= 0) _gpsHeading = pos.heading;
+        });
+      });
+    } catch (_) {}
+  }
+
+  void _onMapTick(Duration elapsed) {
+    if (!mounted) return;
+    final dt = _lastTick == Duration.zero
+        ? 0.016
+        : ((elapsed - _lastTick).inMicroseconds / 1e6).clamp(0.001, 0.05);
+    _lastTick = elapsed;
+
+    var dirty = false;
+    final nextPulse = (_pulsePhase + dt * 0.85) % 1.0;
+    if ((nextPulse - _pulsePhase).abs() > 0.02) {
+      _pulsePhase = nextPulse;
+      dirty = true;
+    }
+
+    if (_compassFollow) {
+      final targetRot = -_activeHeading;
+      final diff = ((targetRot - _smoothRotation + 540.0) % 360.0) - 180.0;
+      if (diff.abs() > 0.12) {
+        _smoothRotation += diff * (1.0 - math.exp(-11.0 * dt));
+        _mapRotation = _smoothRotation;
+        dirty = true;
+        try {
+          if (_followPosition && _currentPos != null && _selected == null) {
+            _mapController.moveAndRotate(
+              _currentPos!,
+              _mapController.camera.zoom,
+              _smoothRotation,
+            );
+          } else {
+            _mapController.rotate(_smoothRotation);
+          }
+        } catch (_) {}
+      }
+    }
+
+    if (dirty) _updateState(() {});
+  }
+
+  Widget _buildRightControls() {
+    final scheme = Theme.of(context).colorScheme;
+    Widget btn({
+      required IconData? icon,
+      String? text,
+      bool active = false,
+      required String tooltip,
+      required VoidCallback onTap,
+    }) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Tooltip(
+            message: tooltip,
+            child: Material(
+              color: scheme.surface,
+              shape: CircleBorder(
+                side: BorderSide(
+                  color: active ? AppColors.signOrange : scheme.outlineVariant,
+                  width: active ? 1.6 : 1,
+                ),
+              ),
+              elevation: 4,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onTap,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Center(
+                    child: text != null
+                        ? Text(
+                            text,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13,
+                              color: active
+                                  ? AppColors.signOrange
+                                  : scheme.onSurface,
+                            ),
+                          )
+                        : Icon(
+                            icon,
+                            size: 21,
+                            color: active
+                                ? AppColors.signOrange
+                                : scheme.onSurface,
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+    return Positioned(
+      right: 12,
+      bottom: _selected != null ? 240 : 120,
+      child: Column(
+        children: [
+          btn(
+            icon: _compassFollow ? Icons.explore : Icons.explore_outlined,
+            active: _compassFollow,
+            tooltip: _compassFollow
+                ? 'Kompas aktif (ketuk untuk kunci utara)'
+                : 'Aktifkan kompas',
+            onTap: _toggleCompassFollow,
+          ),
+          btn(
+            icon: _satelliteMode ? Icons.map_outlined : Icons.layers_outlined,
+            active: _satelliteMode,
+            tooltip: _satelliteMode ? 'Peta jalan' : 'Peta satelit',
+            onTap: () => _updateState(() => _satelliteMode = !_satelliteMode),
+          ),
+          btn(
+            icon: null,
+            text: '3D',
+            active: _is3dMap,
+            tooltip: 'Tampilan 3D',
+            onTap: () => _updateState(() => _is3dMap = !_is3dMap),
+          ),
+          btn(
+            icon: Icons.my_location,
+            active: _followPosition,
+            tooltip: 'Pusatkan ke lokasi saya',
+            onTap: _centerOnCurrentPos,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PetaDirectionalConePainter extends CustomPainter {
+  const _PetaDirectionalConePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final cone = Path()
+      ..moveTo(center.dx, center.dy)
+      ..lineTo(center.dx - 15, 4)
+      ..quadraticBezierTo(center.dx, -2, center.dx + 15, 4)
+      ..close();
+    canvas.drawPath(
+      cone,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [
+            const Color(0xFF1E6BF1).withValues(alpha: 0.45),
+            const Color(0xFF1E6BF1).withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height / 2)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PetaDirectionalConePainter oldDelegate) => false;
 }

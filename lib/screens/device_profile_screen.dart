@@ -1,20 +1,35 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../models/activity.dart';
 import '../models/activity_mode.dart';
 import '../services/database_helper.dart';
 import '../services/settings_service.dart';
+import '../services/voice_guide_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/kayuh_widgets.dart';
 import '../widgets/target_weight_sheet.dart';
+import 'history_screen.dart';
 import 'live_tracking_screen.dart';
 
+part 'device_profile_data.dart';
+part 'device_profile_sections.dart';
+part 'device_profile_weekly.dart';
 part 'device_profile_charts.dart';
+part 'device_profile_settings.dart';
+
+/// Layar Profil Kayuh.
+///
+/// Bagian atas mengikuti referensi profil aplikasi olahraga: strip foto,
+/// identitas, mengikuti/pengikut, chip mode, statistik mingguan, dan
+/// grafik garis 12 minggu yang titiknya bisa diketuk. Di bawahnya tetap
+/// ada rekor pribadi, statistik bulanan/tahunan, alat ESP32-S3 (BLE),
+/// dan pengaturan yang sudah ada sebelumnya.
 class DeviceProfileScreen extends StatefulWidget {
   final bool isSenja;
   final ValueChanged<bool> onThemeChanged;
@@ -41,6 +56,20 @@ class DeviceProfileScreenState extends State<DeviceProfileScreen> {
   int? _selectedMonth;
   int? _selectedYear;
 
+  // --- State lokal profil contoh (belum tersimpan ke server) ---
+  bool _followingProfile = true;
+  int _followers = 2670;
+  static const int _following = 338;
+  ActivityMode _profileMode = ActivityMode.sepeda;
+  int _selectedWeek = 11;
+  final List<_Person> _mutualPeople = [
+    _Person('Rani Amelia', 'Padang', following: true),
+    _Person('Dimas Pratama', 'Bukittinggi'),
+    _Person('Sari Wulandari', 'Padang Panjang', following: true),
+    _Person('Fajar Ramadhan', 'Solok'),
+    _Person('Intan Permata', 'Pariaman'),
+  ];
+
   BluetoothAdapterState _adapterState = BluetoothAdapterState.unknown;
   List<ScanResult> _results = [];
   BluetoothDevice? _connected;
@@ -50,6 +79,7 @@ class DeviceProfileScreenState extends State<DeviceProfileScreen> {
   StreamSubscription<BluetoothAdapterState>? _adapterSub;
   StreamSubscription<List<ScanResult>>? _scanSub;
   StreamSubscription<BluetoothConnectionState>? _connectionSub;
+  final VoiceGuideService _voice = VoiceGuideService();
 
   @override
   void initState() {
@@ -91,6 +121,7 @@ class DeviceProfileScreenState extends State<DeviceProfileScreen> {
     _scanSub?.cancel();
     _connectionSub?.cancel();
     FlutterBluePlus.stopScan();
+    _voice.stop();
     super.dispose();
   }
 
@@ -166,8 +197,55 @@ class DeviceProfileScreenState extends State<DeviceProfileScreen> {
     );
     if (updated != null) widget.onSettingsChanged(updated);
   }
+
+  void _snack(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text)),
+    );
+  }
+
+  Future<void> _shareProfile() async {
+    await Share.share(
+      'Profil Kayuh saya di Padang — '
+      '${_activities.length} aktivitas tersimpan, '
+      '${formatNumber(_followers)} pengikut (data contoh).',
+      subject: 'Profil Kayuh',
+    );
+  }
+
   void _updateState(VoidCallback fn) => setState(fn);
 
+  List<_WeekStat> get _weekly => _sampleWeekly[_profileMode]!;
+
+  DateTime _weekStart(int index) {
+    final monday = mondayOf(DateTime.now());
+    return monday.subtract(Duration(days: (11 - index) * 7));
+  }
+
+  String _weekRangeLabel(int index) {
+    final start = _weekStart(index);
+    final end = start.add(const Duration(days: 6));
+    if (start.month == end.month) {
+      return '${start.day} - ${end.day} ${monthNames[start.month - 1]}';
+    }
+    return '${start.day} ${monthShortNames[start.month - 1]} - '
+        '${end.day} ${monthShortNames[end.month - 1]}';
+  }
+
+  String _formatWeekTime(int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (h > 0) return '${h}j ${m}m';
+    return '${m}m';
+  }
+
+  IconData _modeIcon(ActivityMode mode) => switch (mode) {
+        ActivityMode.sepeda => Icons.directions_bike,
+        ActivityMode.lari => Icons.directions_run,
+        ActivityMode.jalan => Icons.directions_walk,
+        ActivityMode.motor => Icons.two_wheeler,
+        ActivityMode.mobil => Icons.directions_car,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -176,84 +254,100 @@ class DeviceProfileScreenState extends State<DeviceProfileScreen> {
     final settings = widget.settings;
 
     return Scaffold(
+      backgroundColor: scheme.surface,
       appBar: AppBar(
-        title: const Row(
-          children: [
-            KayuhLogo(size: 36),
-            SizedBox(width: 10),
-            Text('Profil'),
-          ],
+        backgroundColor: AppColors.signOrange,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          tooltip: 'Kembali',
+          onPressed: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            }
+          },
         ),
+        title: const Text(
+          'Profil',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.share_outlined),
+            tooltip: 'Bagikan profil',
+            onPressed: _shareProfile,
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            tooltip: 'Menu profil',
+            onSelected: (value) {
+              switch (value) {
+                case 'edit':
+                  _snack(
+                    'Edit profil belum tersambung akun server; '
+                    'nama dan bio masih contoh.',
+                  );
+                case 'share':
+                  _shareProfile();
+                case 'settings':
+                  _openTargetSettings();
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'edit', child: Text('Edit profil')),
+              PopupMenuItem(value: 'share', child: Text('Bagikan')),
+              PopupMenuItem(value: 'settings', child: Text('Pengaturan')),
+            ],
+          ),
+        ],
       ),
-      body: KayuhBackground(
-        seed: 0,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-          children: [
-            KayuhCard(
-              child: Row(
-                children: [
-                  const KayuhLogo(size: 62),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          settings.userName.trim().isNotEmpty
-                              ? settings.userName
-                              : 'Pesepeda Padang',
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        Text(
-                          settings.userEmail.trim().isNotEmpty
-                              ? '${settings.userEmail} Â· ${_activities.length} aktivitas'
-                              : settings.birthDate != null
-                                  ? 'Lahir ${formatDate(settings.birthDate!)} Â· ${_activities.length} aktivitas'
-                                  : 'Profil lokal Â· ${_activities.length} aktivitas tersimpan di HP ini',
-                          style: TextStyle(color: scheme.onSurfaceVariant),
-                        ),
-                        const SizedBox(height: 6),
-                        Chip(
-                          visualDensity: VisualDensity.compact,
-                          avatar: const Icon(
-                            Icons.offline_bolt_outlined,
-                            size: 16,
-                          ),
-                          label: Text(
-                            '${formatDecimal(settings.currentWeightKg)} kg â†’ '
-                            '${formatDecimal(settings.targetWeightKg)} kg',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            _recordsCard(),
-            const SizedBox(height: 14),
-            _chartsCard(),
-            const SizedBox(height: 22),
-            const SectionTitle(
-              title: 'Alat ESP32-S3 (Bluetooth BLE)',
-              subtitle:
-                  'Pindai dan sambungkan alat perekam rute untuk sinkronisasi.',
-            ),
-            const SizedBox(height: 8),
-            Text(
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 28),
+        children: [
+          _profileHeader(),
+          const SizedBox(height: 18),
+          _modeChips(),
+          _weeklySection(),
+          const SizedBox(height: 10),
+          Divider(height: 1, color: scheme.outlineVariant),
+          _activitiesRow(),
+          Divider(height: 1, color: scheme.outlineVariant),
+          _sectionHeader(
+            'Rekor pribadi',
+            subtitle: 'Dihitung dari database aktivitas di HP ini.',
+          ),
+          _recordsPanel(),
+          _sectionHeader(
+            'Statistik jarak',
+            subtitle: 'Per bulan dan per tahun dari aktivitas asli. '
+                'Ketuk batang untuk detail.',
+          ),
+          _chartsPanel(),
+          _sectionHeader(
+            'Alat ESP32-S3 (Bluetooth BLE)',
+            subtitle:
+                'Pindai dan sambungkan alat perekam rute untuk sinkronisasi.',
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
               bluetoothOn
                   ? 'Bluetooth aktif. Nyalakan alat ESP32-S3, lalu pindai perangkatnya.'
                   : 'Bluetooth belum aktif. Nyalakan Bluetooth untuk menyambungkan alat ESP32-S3.',
               style: TextStyle(color: scheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 12),
-            if (_message != null) ...[
-              MaterialBanner(
+          ),
+          const SizedBox(height: 12),
+          if (_message != null) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: MaterialBanner(
                 content: Text(_message!),
                 actions: [
                   TextButton(
@@ -262,49 +356,62 @@ class DeviceProfileScreenState extends State<DeviceProfileScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-            ],
-            if (_connected != null)
-              KayuhCard(
-                padding: EdgeInsets.zero,
-                child: ListTile(
-                  leading: const Icon(
-                    Icons.bluetooth_connected,
-                    color: AppColors.forest,
+            ),
+            const SizedBox(height: 12),
+          ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _connected != null
+                ? _panel(
+                    margin: EdgeInsets.zero,
+                    padding: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: const Icon(
+                        Icons.bluetooth_connected,
+                        color: AppColors.forest,
+                      ),
+                      title: Text(_deviceName(_connected!)),
+                      subtitle: const Text('Tersambung · siap sinkron rute'),
+                      trailing: TextButton(
+                        onPressed: _disconnect,
+                        child: const Text('Putuskan'),
+                      ),
+                    ),
+                  )
+                : FilledButton.icon(
+                    onPressed: _scanning ? null : _scan,
+                    style: FilledButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: _scanning
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.bluetooth_searching),
+                    label: Text(
+                      _scanning ? 'Memindai…' : 'Pindai Perangkat BLE',
+                    ),
                   ),
-                  title: Text(_deviceName(_connected!)),
-                  subtitle: const Text('Tersambung Â· siap sinkron rute'),
-                  trailing: TextButton(
-                    onPressed: _disconnect,
-                    child: const Text('Putuskan'),
-                  ),
-                ),
-              )
-            else
-              FilledButton.icon(
-                onPressed: _scanning ? null : _scan,
-                icon: _scanning
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.bluetooth_searching),
-                label: Text(_scanning ? 'Memindaiâ€¦' : 'Pindai Perangkat BLE'),
-              ),
-            const SizedBox(height: 10),
-            ..._results.map(
-              (result) => KayuhCard(
-                margin: const EdgeInsets.only(bottom: 8),
+          ),
+          const SizedBox(height: 10),
+          ..._results.map(
+            (result) => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: _panel(
+                margin: EdgeInsets.zero,
                 padding: EdgeInsets.zero,
                 child: ListTile(
                   leading: const Icon(Icons.bluetooth),
                   title: Text(_deviceName(result.device)),
                   subtitle: Text(
-                    '${result.device.remoteId.str} Â· ${result.rssi} dBm',
+                    '${result.device.remoteId.str} · ${result.rssi} dBm',
                   ),
                   trailing: TextButton(
                     onPressed: () => _connect(result.device),
@@ -313,123 +420,10 @@ class DeviceProfileScreenState extends State<DeviceProfileScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 22),
-            const SectionTitle(title: 'Pengaturan'),
-            const SizedBox(height: 10),
-            KayuhCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.monitor_weight_outlined),
-                    title: const Text('Target & Berat Badan'),
-                    subtitle: Text(
-                      '${formatNumber(settings.dailyCalorieTarget)} kkal/hari Â· '
-                      '${formatDecimal(settings.currentWeightKg)} kg â†’ '
-                      '${formatDecimal(settings.targetWeightKg)} kg',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _openTargetSettings,
-                  ),
-                  const Divider(height: 1),
-                  SwitchListTile(
-                    secondary: const Icon(Icons.traffic_outlined),
-                    title: const Text('Auto-pause'),
-                    subtitle: const Text(
-                      'Berhenti di lampu merah, waktu dan jarak ikut berhenti.',
-                    ),
-                    value: settings.autoPauseEnabled,
-                    onChanged: (value) {
-                      widget.onSettingsChanged(
-                        settings.copyWith(autoPauseEnabled: value),
-                      );
-                    },
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.shield_outlined),
-                    title: const Text('Live tracking keselamatan'),
-                    subtitle: Text(
-                      settings.liveActive
-                          ? 'Aktif untuk ${settings.liveRecipient} Â· ${settings.liveCode}'
-                          : 'Bagikan posisi ke keluarga saat bergerak.',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => LiveTrackingScreen(
-                            settings: widget.settings,
-                            onSettingsChanged: widget.onSettingsChanged,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const Divider(height: 1),
-                  SwitchListTile(
-                    secondary: Icon(
-                      widget.isSenja
-                          ? Icons.nightlight_outlined
-                          : Icons.wb_sunny_outlined,
-                    ),
-                    title: const Text('Mode senja'),
-                    subtitle: const Text(
-                      'Tema redup lembut, tidak gelap pekat.',
-                    ),
-                    value: widget.isSenja,
-                    onChanged: widget.onThemeChanged,
-                  ),
-                  const Divider(height: 1),
-                  const ListTile(
-                    leading: Icon(Icons.offline_bolt_outlined),
-                    title: Text('Offline-first'),
-                    subtitle: Text(
-                      'Rekam rute, riwayat, rekor, dan statistik tetap jalan tanpa internet. Cuaca dan live tracking butuh internet.',
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  const ListTile(
-                    leading: Icon(Icons.info_outline),
-                    title: Text('Tentang Kayuh'),
-                    subtitle: Text('Versi 1.1.0 Â· Dart / Flutter Â· Padang'),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.explore_outlined),
-                    title: const Text('Putar Ulang Tur Fitur'),
-                    subtitle: const Text(
-                      'Tampilkan kembali penunjuk fungsi menu aplikasi.',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      widget.onSettingsChanged(
-                        settings.copyWith(hasSeenGuide: false),
-                      );
-                    },
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: Icon(Icons.logout, color: scheme.error),
-                    title: Text(
-                      'Keluar Akun',
-                      style: TextStyle(
-                        color: scheme.error,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    subtitle: const Text('Kembali ke halaman Masuk / Daftar'),
-                    onTap: () {
-                      widget.onSettingsChanged(
-                        settings.copyWith(isLoggedIn: false),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+          _sectionHeader('Pengaturan'),
+          _settingsPanel(settings),
+        ],
       ),
     );
   }

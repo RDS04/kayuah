@@ -1,7 +1,116 @@
-﻿part of 'device_profile_screen.dart';
+part of 'device_profile_screen.dart';
 
 extension _DeviceProfileCharts on DeviceProfileScreenState {
-  Widget _recordsCard() {
+  Widget _activitiesRow() {
+    final scheme = Theme.of(context).colorScheme;
+    final latest = _activities.isEmpty ? null : _activities.first;
+    return InkWell(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => HistoryScreen(settings: widget.settings),
+          ),
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Icon(
+              Icons.show_chart,
+              size: 26,
+              color: scheme.onSurface,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Aktivitas',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _loadingActivities
+                        ? 'Memuat…'
+                        : latest == null
+                            ? 'Belum ada aktivitas tersimpan'
+                            : '${latest.title} · '
+                                '${formatDateTime(latest.startTime)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right,
+              color: scheme.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionHeader(String title, {String? subtitle}) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.2,
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              subtitle,
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontSize: 13,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _panel({
+    required Widget child,
+    EdgeInsetsGeometry? padding,
+    EdgeInsetsGeometry margin = const EdgeInsets.symmetric(horizontal: 16),
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: margin,
+      padding: padding ?? const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _recordsPanel() {
     final activities =
         _activities.where((a) => a.mode == _recordMode).toList();
     ActivityModel? longest;
@@ -26,15 +135,11 @@ extension _DeviceProfileCharts on DeviceProfileScreenState {
       }
     }
 
-    return KayuhCard(
+    final scheme = Theme.of(context).colorScheme;
+    return _panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionTitle(
-            title: 'Rekor pribadi',
-            subtitle: 'Dihitung dari database aktivitas di HP ini.',
-          ),
-          const SizedBox(height: 12),
           ModePicker(
             selected: _recordMode,
             compact: true,
@@ -44,99 +149,106 @@ extension _DeviceProfileCharts on DeviceProfileScreenState {
           if (_loadingActivities)
             const Center(child: CircularProgressIndicator())
           else if (activities.isEmpty)
-            Text('Belum ada rekor ${_recordMode.label.toLowerCase()}.')
-          else
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1.55,
-              children: [
-                _recordTile(
-                  Icons.route,
-                  'Terjauh',
-                  formatDistance(longest!.distanceMeters),
-                  longest.title,
-                ),
-                _recordTile(
-                  Icons.timer_outlined,
-                  'Terlama',
-                  formatDuration(longestTime!.durationSeconds),
-                  longestTime.title,
-                ),
-                _recordTile(
-                  Icons.terrain_outlined,
-                  'Elevasi tertinggi',
-                  '${highest!.elevationGainMeters.toStringAsFixed(0)} m',
-                  highest.title,
-                ),
-                _recordTile(
-                  Icons.bolt_outlined,
-                  'Tercepat',
-                  formatSpeed(fastest!.maxSpeedKmh),
-                  fastest.title,
-                ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _recordTile(
-    IconData icon,
-    String label,
-    String value,
-    String subtitle,
-  ) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.signOrange.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.signOrange.withValues(alpha: 0.22)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: AppColors.signOrange, size: 18),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
+            Text(
+              'Belum ada rekor ${_recordMode.label.toLowerCase()}.',
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            )
+          else ...[
+            IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _recordCell(
+                      'TERJAUH',
+                      formatDistance(longest!.distanceMeters),
+                      longest.title,
+                    ),
                   ),
-                ),
+                  VerticalDivider(
+                    width: 28,
+                    thickness: 1,
+                    color: scheme.outlineVariant,
+                  ),
+                  Expanded(
+                    child: _recordCell(
+                      'TERLAMA',
+                      formatDuration(longestTime!.durationSeconds),
+                      longestTime.title,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
-          ),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11),
-          ),
+            ),
+            Divider(height: 28, color: scheme.outlineVariant),
+            IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _recordCell(
+                      'ELEVASI TERTINGGI',
+                      '${highest!.elevationGainMeters.toStringAsFixed(0)} m',
+                      highest.title,
+                    ),
+                  ),
+                  VerticalDivider(
+                    width: 28,
+                    thickness: 1,
+                    color: scheme.outlineVariant,
+                  ),
+                  Expanded(
+                    child: _recordCell(
+                      'TERCEPAT',
+                      formatSpeed(fastest!.maxSpeedKmh),
+                      fastest.title,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _chartsCard() {
+  Widget _recordCell(String label, String value, String subtitle) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: scheme.onSurfaceVariant,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+        ),
+      ],
+    );
+  }
+
+  Widget _chartsPanel() {
     final now = DateTime.now();
     final monthly = List<double>.filled(12, 0);
     final years = [now.year - 3, now.year - 2, now.year - 1, now.year];
@@ -157,16 +269,10 @@ extension _DeviceProfileCharts on DeviceProfileScreenState {
     final selectedMonth = _selectedMonth ?? now.month - 1;
     final selectedYear = _selectedYear ?? now.year;
 
-    return KayuhCard(
+    return _panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionTitle(
-            title: 'Statistik jarak',
-            subtitle:
-                'Grafik ${_chartMode.label.toLowerCase()} per bulan ${now.year} dan per tahun. Ketuk batang untuk detail.',
-          ),
-          const SizedBox(height: 12),
           ModePicker(
             selected: _chartMode,
             compact: true,
@@ -180,8 +286,8 @@ extension _DeviceProfileCharts on DeviceProfileScreenState {
           ),
           const SizedBox(height: 18),
           Text(
-            'Per bulan Â· ${now.year}',
-            style: const TextStyle(fontWeight: FontWeight.w900),
+            'Per bulan · ${now.year}',
+            style: const TextStyle(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 10),
           _barChart(
@@ -196,13 +302,14 @@ extension _DeviceProfileCharts on DeviceProfileScreenState {
             '${formatDecimal(monthly[selectedMonth])} km',
             style: const TextStyle(
               color: AppColors.signOrange,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w800,
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(height: 20),
           const Text(
             'Per tahun',
-            style: TextStyle(fontWeight: FontWeight.w900),
+            style: TextStyle(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 10),
           _barChart(
@@ -218,8 +325,9 @@ extension _DeviceProfileCharts on DeviceProfileScreenState {
             'Tahun $selectedYear: '
             '${formatDecimal(yearly[selectedYear] ?? 0)} km',
             style: const TextStyle(
-              color: AppColors.forest,
-              fontWeight: FontWeight.w900,
+              color: AppColors.signOrange,
+              fontWeight: FontWeight.w800,
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -233,6 +341,7 @@ extension _DeviceProfileCharts on DeviceProfileScreenState {
     required int selectedIndex,
     required ValueChanged<int> onSelected,
   }) {
+    final scheme = Theme.of(context).colorScheme;
     final maxValue = values.fold<double>(0, math.max);
     return SizedBox(
       height: 150,
@@ -243,7 +352,7 @@ extension _DeviceProfileCharts on DeviceProfileScreenState {
             Expanded(
               child: InkWell(
                 onTap: () => onSelected(i),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(6),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
@@ -253,10 +362,11 @@ extension _DeviceProfileCharts on DeviceProfileScreenState {
                           : formatDecimal(values[i], digits: 0),
                       style: TextStyle(
                         fontSize: 10,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: i == selectedIndex
                             ? AppColors.signOrange
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                            : scheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -268,9 +378,9 @@ extension _DeviceProfileCharts on DeviceProfileScreenState {
                       decoration: BoxDecoration(
                         color: i == selectedIndex
                             ? AppColors.signOrange
-                            : AppColors.forest.withValues(alpha: 0.55),
+                            : scheme.onSurfaceVariant.withValues(alpha: 0.35),
                         borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(7),
+                          top: Radius.circular(3),
                         ),
                       ),
                     ),
@@ -281,8 +391,8 @@ extension _DeviceProfileCharts on DeviceProfileScreenState {
                       style: TextStyle(
                         fontSize: values.length > 6 ? 10 : 12,
                         fontWeight: i == selectedIndex
-                            ? FontWeight.w900
-                            : FontWeight.w700,
+                            ? FontWeight.w800
+                            : FontWeight.w600,
                       ),
                     ),
                   ],

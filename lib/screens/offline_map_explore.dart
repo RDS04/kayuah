@@ -19,10 +19,10 @@ extension _OfflineMapExplore on _OfflineMapScreenState {
               return Transform(
                 alignment: Alignment.center,
                 transform: Matrix4.identity()
-                  ..setEntry(3, 2, 0.0015)
-                  ..rotateX(-0.54 * tilt),
+                  ..setEntry(3, 2, 0.0012)
+                  ..rotateX(-0.36 * tilt),
                 child: Transform.scale(
-                  scale: 1.0 + 0.56 * tilt,
+                  scale: 1.0 + 0.28 * tilt,
                   child: child,
                 ),
               );
@@ -31,10 +31,16 @@ extension _OfflineMapExplore on _OfflineMapScreenState {
               mapController: _mapController,
               options: MapOptions(
                 initialCenter: center,
-                initialZoom: 13.5,
-                onPositionChanged: (camera, _) {
+                initialZoom: 15.0,
+                onPositionChanged: (camera, hasGesture) {
                   if ((camera.rotation - _mapRotation).abs() > 0.5) {
                     _updateState(() => _mapRotation = camera.rotation);
+                  }
+                  if (hasGesture && _followPosition) {
+                    _updateState(() {
+                      _followPosition = false;
+                      _compassFollow = false;
+                    });
                   }
                 },
               ),
@@ -76,20 +82,45 @@ extension _OfflineMapExplore on _OfflineMapScreenState {
                     if (_currentPos != null)
                       Marker(
                         point: _currentPos!,
-                        width: 24,
-                        height: 24,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1E6BF1),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 3),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.28),
-                                blurRadius: 6,
+                        width: 78,
+                        height: 78,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Transform.rotate(
+                              angle:
+                                  (_activeHeading + _mapRotation) * math.pi / 180,
+                              child: const SizedBox(
+                                width: 78,
+                                height: 78,
+                                child: CustomPaint(
+                                  painter: _PetaDirectionalConePainter(),
+                                ),
                               ),
-                            ],
-                          ),
+                            ),
+                            Transform.scale(
+                              scale: 1.0 +
+                                  (0.10 *
+                                      (0.5 - (_pulsePhase - 0.5).abs()) *
+                                      2),
+                              child: Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF1E6BF1),
+                                  shape: BoxShape.circle,
+                                  border:
+                                      Border.all(color: Colors.white, width: 3),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.28),
+                                      blurRadius: 6,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     if (_selected != null)
@@ -390,97 +421,6 @@ extension _OfflineMapExplore on _OfflineMapScreenState {
                     );
                   },
                 ),
-    );
-  }
-
-  Widget _buildRightControls() {
-    final scheme = Theme.of(context).colorScheme;
-    Widget btn({
-      required IconData? icon,
-      String? text,
-      bool active = false,
-      required String tooltip,
-      required VoidCallback onTap,
-    }) =>
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Tooltip(
-            message: tooltip,
-            child: Material(
-              color: scheme.surface,
-              shape: CircleBorder(
-                side: BorderSide(
-                  color: active ? AppColors.signOrange : scheme.outlineVariant,
-                  width: active ? 1.6 : 1,
-                ),
-              ),
-              elevation: 4,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onTap,
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Center(
-                    child: text != null
-                        ? Text(
-                            text,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 13,
-                              color: active
-                                  ? AppColors.signOrange
-                                  : scheme.onSurface,
-                            ),
-                          )
-                        : Icon(
-                            icon,
-                            size: 21,
-                            color: active
-                                ? AppColors.signOrange
-                                : scheme.onSurface,
-                          ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-
-    return Positioned(
-      right: 12,
-      bottom: _selected != null ? 240 : 120,
-      child: Column(
-        children: [
-          btn(
-            icon: Icons.explore_outlined,
-            tooltip: 'Reset utara',
-            onTap: () {
-              try {
-                _mapController.rotate(0);
-              } catch (_) {}
-            },
-          ),
-          btn(
-            icon: _satelliteMode ? Icons.map_outlined : Icons.layers_outlined,
-            active: _satelliteMode,
-            tooltip: _satelliteMode ? 'Peta jalan' : 'Peta satelit',
-            onTap: () => _updateState(() => _satelliteMode = !_satelliteMode),
-          ),
-          btn(
-            icon: null,
-            text: '3D',
-            active: _is3dMap,
-            tooltip: 'Tampilan 3D',
-            onTap: () => _updateState(() => _is3dMap = !_is3dMap),
-          ),
-          btn(
-            icon: Icons.my_location,
-            tooltip: 'Pusatkan ke lokasi saya',
-            onTap: _centerOnCurrentPos,
-          ),
-        ],
-      ),
     );
   }
 

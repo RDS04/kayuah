@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -143,9 +143,7 @@ class HistoryScreenState extends State<HistoryScreen> {
             borderRadius:
                 const BorderRadius.vertical(top: Radius.circular(28)),
           ),
-          child: KayuhBackground(
-            seed: 2,
-            child: Padding(
+          child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -231,7 +229,6 @@ class HistoryScreenState extends State<HistoryScreen> {
                   ),
                 ],
               ),
-            ),
           ),
         );
       },
@@ -291,8 +288,8 @@ class HistoryScreenState extends State<HistoryScreen> {
           ],
         ),
       ),
-      body: KayuhBackground(
-        seed: 2,
+      body: ColoredBox(
+        color: Theme.of(context).colorScheme.surface,
         child: Column(
           children: [
             Padding(

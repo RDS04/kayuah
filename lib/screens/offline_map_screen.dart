@@ -1,16 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
-import 'package:latlong2/latlong.dart';
+import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/activity_mode.dart';
 import '../services/auth_service.dart';
+import '../services/compass_service.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
@@ -29,7 +32,8 @@ class OfflineMapScreen extends StatefulWidget {
   State<OfflineMapScreen> createState() => _OfflineMapScreenState();
 }
 
-class _OfflineMapScreenState extends State<OfflineMapScreen> {
+class _OfflineMapScreenState extends State<OfflineMapScreen>
+    with SingleTickerProviderStateMixin {
   static const double _capacityMb = 2048;
   static const _catalog = _offlineCatalog;
 
@@ -48,7 +52,14 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
   bool _satelliteMode = false;
   bool _is3dMap = false;
   bool _routing = false;
+  bool _followPosition = true;
+  bool _compassFollow = true;
   double _mapRotation = 0;
+  double _smoothRotation = 0;
+  double _pulsePhase = 0;
+  double? _compassHeading;
+  double? _gpsHeading;
+  double _gpsSpeedKmh = 0;
   String _activeFilter = 'Rute';
   ActivityMode _routeMode = ActivityMode.sepeda;
   LatLng? _currentPos;
@@ -56,6 +67,19 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
   double? _routeDistanceMeters;
   int? _routeDurationSeconds;
   Timer? _searchDebounce;
+  Ticker? _ticker;
+  Duration _lastTick = Duration.zero;
+  StreamSubscription<double>? _compassSub;
+  StreamSubscription<Position>? _posSub;
+
+  double get _activeHeading {
+    if (_gpsSpeedKmh >= 2.5 && _gpsHeading != null && _gpsHeading! >= 0) {
+      return _gpsHeading!;
+    }
+    if (_compassHeading != null) return _compassHeading!;
+    if (_gpsHeading != null && _gpsHeading! >= 0) return _gpsHeading!;
+    return 0.0;
+  }
 
   final Map<String, double> _progress = {};
   final Map<String, Timer> _timers = {};
@@ -65,7 +89,7 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
     super.initState();
     _loadStoredAreas();
     _checkConnectivity();
-    _loadCurrentPos();
+    _initLiveLocationAndCompass();
   }
 
   @override
@@ -79,6 +103,9 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _compassSub?.cancel();
+    _posSub?.cancel();
+    _ticker?.dispose();
     _searchController.dispose();
     _mapController.dispose();
     for (final timer in _timers.values) {
@@ -99,36 +126,42 @@ class _OfflineMapScreenState extends State<OfflineMapScreen> {
     }
   }
 
-  Future<void> _loadCurrentPos() async {
+  void _centerOnCurrentPos() {
+    final target = _currentPos ?? _padang;
+    setState(() {
+      _followPosition = true;
+      _compassFollow = true;
+      _smoothRotation = -_activeHeading;
+      _mapRotation = _smoothRotation;
+    });
     try {
-      final perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied ||
-          perm == LocationPermission.deniedForever) {
-        return;
-      }
-      final pos = await Geolocator.getLastKnownPosition() ??
-          await Geolocator.getCurrentPosition(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.medium,
-              timeLimit: Duration(seconds: 6),
-            ),
-          );
-      if (!mounted) return;
-      setState(() => _currentPos = LatLng(pos.latitude, pos.longitude));
-      if (_selected == null) {
-        try {
-          _mapController.move(_currentPos!, 14.5);
-        } catch (_) {}
-      }
+      _mapController.moveAndRotate(target, 16.0, _smoothRotation);
     } catch (_) {}
   }
 
-  void _centerOnCurrentPos() {
-    final target = _currentPos ?? _padang;
+  void _toggleCompassFollow() {
+    setState(() {
+      _compassFollow = !_compassFollow;
+      if (_compassFollow) {
+        _followPosition = true;
+        _smoothRotation = -_activeHeading;
+        _mapRotation = _smoothRotation;
+      } else {
+        _smoothRotation = 0;
+        _mapRotation = 0;
+      }
+    });
     try {
-      _mapController.moveAndRotate(target, 15.5, 0);
+      if (_compassFollow) {
+        _mapController.moveAndRotate(
+          _currentPos ?? _padang,
+          _mapController.camera.zoom,
+          _smoothRotation,
+        );
+      } else {
+        _mapController.rotate(0);
+      }
     } catch (_) {}
-    _loadCurrentPos();
   }
 
   void _changeRouteMode(ActivityMode mode) {
