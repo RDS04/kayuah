@@ -14,6 +14,7 @@ import '../utils/formatters.dart';
 import '../widgets/kayuh_widgets.dart';
 import '../widgets/target_weight_sheet.dart';
 import 'activity_detail_screen.dart';
+import 'kayuh_device_screen.dart';
 import 'share_studio_screen.dart';
 
 part 'home_stats_cards.dart';
@@ -46,6 +47,7 @@ class HomeScreenState extends State<HomeScreen>
   List<DailyStat> _weekStats = [];
   DateTime _selectedDay = dateOnly(DateTime.now());
   bool _loading = true;
+  bool _perangkatTerhubung = false;
   final Set<int> _likedIds = <int>{};
   late final AnimationController _healthSweepController;
 
@@ -197,6 +199,15 @@ class HomeScreenState extends State<HomeScreen>
           ],
         ),
         actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: KayuhDeviceButton(
+              connected: _perangkatTerhubung,
+              onConnectionChanged: (terhubung) {
+                setState(() => _perangkatTerhubung = terhubung);
+              },
+            ),
+          ),
           IconButton(
             tooltip: 'Mulai Rekam Rute',
             onPressed: widget.onStartRecording,

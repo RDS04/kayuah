@@ -121,8 +121,15 @@ class HistoryScreenState extends State<HistoryScreen> {
     return _activities.where((a) => a.mode == category.mode).toList();
   }
 
-  Future<void> _delete(ActivityModel activity) async {
+  Future<void> _delete(
+    ActivityModel activity, {
+    bool skipConfirm = false,
+  }) async {
     if (activity.id == null) return;
+    if (!skipConfirm) {
+      final ok = await _confirmDelete(activity);
+      if (!ok || !mounted) return;
+    }
     await DatabaseHelper.instance.deleteActivity(activity.id!);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -452,7 +459,9 @@ class HistoryScreenState extends State<HistoryScreen> {
                                     color: Colors.white,
                                   ),
                                 ),
-                                onDismissed: (_) => _delete(activity),
+                                confirmDismiss: (_) => _confirmDelete(activity),
+                                onDismissed: (_) =>
+                                    _delete(activity, skipConfirm: true),
                                 child: _activityCard(activity),
                               );
                             },

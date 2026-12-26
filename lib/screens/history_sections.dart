@@ -1,6 +1,46 @@
 part of 'history_screen.dart';
 
 extension _HistorySections on HistoryScreenState {
+  Future<bool> _confirmDelete(ActivityModel activity) async {
+    final scheme = Theme.of(context).colorScheme;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        icon: Icon(
+          Icons.delete_outline_rounded,
+          color: scheme.error,
+          size: 32,
+        ),
+        title: const Text(
+          'Hapus riwayat aktivitas?',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: Text(
+          '"${activity.title}" (${formatDistance(activity.distanceMeters)}) '
+          'akan dihapus permanen dari riwayat.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
   Widget _activityCard(ActivityModel activity) {
     final scheme = Theme.of(context).colorScheme;
     final energy = activity.isVehicle

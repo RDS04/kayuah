@@ -48,6 +48,7 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
   String _query = '';
   bool _loading = true;
   bool _searchingOnline = false;
+  int _searchSeq = 0;
   bool _isOnline = true;
   bool _satelliteMode = false;
   bool _is3dMap = false;
@@ -240,72 +241,80 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
   }
 
   void _onQueryChanged(String value) {
-    setState(() => _query = value);
     _searchDebounce?.cancel();
     final trimmed = value.trim();
     if (trimmed.length < 2) {
+      _searchSeq++;
       setState(() {
+        _query = value;
         _onlineResults = [];
         _searchingOnline = false;
       });
       return;
     }
-    setState(() => _searchingOnline = true);
-    _searchDebounce = Timer(const Duration(milliseconds: 380), () {
+    _searchSeq++;
+    setState(() {
+      _query = value;
+      _onlineResults = [];
+      _searchingOnline = true;
+    });
+    _searchDebounce = Timer(const Duration(milliseconds: 240), () {
       _searchOnline(trimmed);
     });
   }
 
   Future<void> _searchOnline(String query) async {
-    if (query.isEmpty) return;
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+    final seq = ++_searchSeq;
     setState(() => _searchingOnline = true);
     if (_currentPos == null) {
       try {
         final last = await Geolocator.getLastKnownPosition();
-        if (last != null && mounted) {
+        if (last != null && mounted && seq == _searchSeq) {
           _currentPos = LatLng(last.latitude, last.longitude);
         }
       } catch (_) {}
     }
+    if (!mounted || seq != _searchSeq) return;
     final origin = _currentPos ?? _padang;
-    try {
-      final results = await Future.wait([
-        _searchPhoton(query, origin),
-        _searchNominatim(query, origin, bounded: true),
-        _searchNominatim(query, origin, bounded: false),
-      ]);
-      if (!mounted || _query.trim() != query) return;
+    final all = <_OfflineLocation>[];
+    final seen = <String>{};
 
-      final all = <_OfflineLocation>[];
-      final seen = <String>{};
-      for (final list in [results[1], results[0], results[2]]) {
-        for (final item in list) {
-          final key =
-              '${item.name.toLowerCase()}_${item.lat.toStringAsFixed(3)}_${item.lng.toStringAsFixed(3)}';
-          if (seen.add(key)) all.add(item);
-        }
+    void merge(List<_OfflineLocation> list) {
+      if (!mounted || seq != _searchSeq || list.isEmpty) return;
+      for (final item in list) {
+        final key =
+            '${item.name.toLowerCase()}_${item.lat.toStringAsFixed(3)}_${item.lng.toStringAsFixed(3)}';
+        if (seen.add(key)) all.add(item);
       }
-
       double distOf(_OfflineLocation loc) => Geolocator.distanceBetween(
             origin.latitude,
             origin.longitude,
             loc.lat,
             loc.lng,
           );
-
-      // Utamakan hasil dalam radius 80 km dari posisi GPS HP saat ini.
       var nearby = all.where((e) => distOf(e) <= 80000).toList();
-      if (nearby.isEmpty) nearby = all;
-
+      if (nearby.isEmpty) nearby = List.of(all);
       nearby.sort((a, b) => distOf(a).compareTo(distOf(b)));
-      if (nearby.isNotEmpty && !_isOnline) {
-        setState(() => _isOnline = true);
-      }
-      setState(() => _onlineResults = nearby.take(15).toList());
+      setState(() {
+        if (nearby.isNotEmpty) _isOnline = true;
+        _onlineResults = nearby.take(15).toList();
+      });
+    }
+
+    try {
+      await Future.wait([
+        _searchPhoton(trimmed, origin).then(merge),
+        _searchNominatim(trimmed, origin, bounded: true).then(merge),
+        _searchNominatim(trimmed, origin, bounded: false).then(merge),
+      ]);
     } catch (_) {
       // Tetap gunakan hasil katalog lokal bila sedang offline.
     } finally {
-      if (mounted) setState(() => _searchingOnline = false);
+      if (mounted && seq == _searchSeq) {
+        setState(() => _searchingOnline = false);
+      }
     }
   }
 
@@ -446,26 +455,6 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
       _selected = location;
       _detailLevel = _DetailLevel.standar;
     });
-  }
-
-  void _resetSearch() {
-    FocusScope.of(context).unfocus();
-    _searchDebounce?.cancel();
-    _searchController.clear();
-    setState(() {
-      _query = '';
-      _onlineResults = [];
-      _searchingOnline = false;
-      _selected = null;
-      _routePoints = [];
-      _routeDistanceMeters = null;
-      _routeDurationSeconds = null;
-      _routing = false;
-    });
-    final target = _currentPos ?? _padang;
-    try {
-      _mapController.moveAndRotate(target, 14.5, 0);
-    } catch (_) {}
   }
 
   void _updateState(VoidCallback fn) => setState(fn);

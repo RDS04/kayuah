@@ -1,6 +1,27 @@
 part of 'offline_map_screen.dart';
 
 extension _OfflineMapExplore on _OfflineMapScreenState {
+  void _resetSearch() {
+    FocusScope.of(context).unfocus();
+    _searchDebounce?.cancel();
+    _searchSeq++;
+    _searchController.clear();
+    _updateState(() {
+      _query = '';
+      _onlineResults = [];
+      _searchingOnline = false;
+      _selected = null;
+      _routePoints = [];
+      _routeDistanceMeters = null;
+      _routeDurationSeconds = null;
+      _routing = false;
+    });
+    final target = _currentPos ?? _OfflineMapScreenState._padang;
+    try {
+      _mapController.moveAndRotate(target, 14.5, 0);
+    } catch (_) {}
+  }
+
   Widget _buildExploreMap() {
     final route = _routePoints;
     final center = _selected != null
@@ -371,7 +392,7 @@ extension _OfflineMapExplore on _OfflineMapScreenState {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                   SizedBox(width: 12),
-                  Text('Mencari wilayah & tujuan...'),
+                  Text('Mencari lokasi...'),
                 ],
               ),
             )

@@ -57,6 +57,7 @@ extension RecordingSessionStorage on RecordingController {
 
       _lastPosition = null;
       _lastMovementAt = DateTime.now();
+      _lastClockTickAt = DateTime.now();
       state = savedState == 'paused'
           ? RecordingState.paused
           : RecordingState.recording;

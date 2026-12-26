@@ -204,3 +204,91 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
     );
   }
 }
+
+extension _FlyoverBottomControls on _FullScreen3DFlyoverPageState {
+  Widget _buildFlyoverBottomBar() {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final v = _controller.value;
+        return Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 6),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.78),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.14),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${formatDistance(widget.activity.distanceMeters * v)} · '
+                      '${formatDuration((widget.activity.durationSeconds * v).round())} · '
+                      '${widget.activity.title}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: _cycleTimelapseSpeed,
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _speedMultiplier > 1
+                            ? AppColors.signOrange
+                            : Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'Timelapse ${_speedMultiplier}x',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 3,
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 7,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 14,
+                  ),
+                ),
+                child: Slider(
+                  value: v,
+                  activeColor: AppColors.signOrange,
+                  inactiveColor: Colors.white.withValues(alpha: 0.24),
+                  onChangeStart: _onScrubStart,
+                  onChanged: _onScrubChanged,
+                  onChangeEnd: _onScrubEnd,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

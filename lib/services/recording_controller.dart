@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
@@ -9,6 +10,7 @@ import '../models/activity.dart';
 import '../models/activity_mode.dart';
 import '../utils/formatters.dart';
 import 'recording_notification_service.dart';
+part 'recording_gps_logic.dart';
 part 'recording_session_storage.dart';
 
 enum RecordingState { idle, recording, paused, autoPaused }
@@ -57,6 +59,7 @@ class RecordingController extends ChangeNotifier {
 
   DateTime? _startTime;
   DateTime? _lastMovementAt;
+  DateTime? _lastClockTickAt;
   Timer? _timer;
   StreamSubscription<Position>? _positionSub;
   Position? _lastPosition;
@@ -178,6 +181,7 @@ class RecordingController extends ChangeNotifier {
     _nextVoiceAtMeters = voiceIntervalMeters.toDouble();
     _startTime = DateTime.now();
     _lastMovementAt = DateTime.now();
+    _lastClockTickAt = DateTime.now();
     state = RecordingState.recording;
     _bindNotificationActions();
     _startTimer();
@@ -189,17 +193,10 @@ class RecordingController extends ChangeNotifier {
 
   void _startTimer() {
     _timer?.cancel();
+    _lastClockTickAt ??= DateTime.now();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      switch (state) {
-        case RecordingState.recording:
-          elapsedSeconds++;
-          _checkAutoPause();
-        case RecordingState.paused:
-        case RecordingState.autoPaused:
-          stoppedSeconds++;
-        case RecordingState.idle:
-          break;
-      }
+      _syncClock();
+      _checkAutoPause();
       if ((elapsedSeconds + stoppedSeconds) % 5 == 0) {
         unawaited(_persistSession());
       }
@@ -213,7 +210,7 @@ class RecordingController extends ChangeNotifier {
     final lastMovement = _lastMovementAt;
     if (lastMovement == null) return;
     final stillFor = DateTime.now().difference(lastMovement).inSeconds;
-    if (currentSpeedKmh < 1 && stillFor >= 5) {
+    if (currentSpeedKmh < 1.2 && stillFor >= 8) {
       state = RecordingState.autoPaused;
       currentSpeedKmh = 0;
       _autoPausePosition = currentPosition;
@@ -226,8 +223,8 @@ class RecordingController extends ChangeNotifier {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       locationSettings = AndroidSettings(
         accuracy: LocationAccuracy.bestForNavigation,
-        distanceFilter: 2,
-        intervalDuration: const Duration(seconds: 2),
+        distanceFilter: 3,
+        intervalDuration: const Duration(seconds: 1),
         foregroundNotificationConfig: const ForegroundNotificationConfig(
           notificationTitle: 'Kayuh sedang merekam rute',
           notificationText:
@@ -244,14 +241,14 @@ class RecordingController extends ChangeNotifier {
       locationSettings = AppleSettings(
         accuracy: LocationAccuracy.bestForNavigation,
         activityType: ActivityType.fitness,
-        distanceFilter: 2,
+        distanceFilter: 3,
         pauseLocationUpdatesAutomatically: false,
         showBackgroundLocationIndicator: true,
       );
     } else {
       locationSettings = const LocationSettings(
         accuracy: LocationAccuracy.bestForNavigation,
-        distanceFilter: 2,
+        distanceFilter: 3,
       );
     }
 
@@ -264,72 +261,6 @@ class RecordingController extends ChangeNotifier {
         notifyListeners();
       },
     );
-  }
-
-  void _onPosition(Position pos) {
-    currentPosition = pos;
-    gpsAccuracyMeters = pos.accuracy;
-    headingDegrees = pos.heading;
-    final speed = pos.speed < 0 ? 0.0 : pos.speed * 3.6;
-
-    if (state == RecordingState.autoPaused) {
-      final pausePos = _autoPausePosition;
-      final moved = pausePos == null
-          ? 0.0
-          : Geolocator.distanceBetween(
-              pausePos.latitude,
-              pausePos.longitude,
-              pos.latitude,
-              pos.longitude,
-            );
-      if (speed >= 2.5 || moved >= 10) {
-        state = RecordingState.recording;
-        _lastPosition = pos;
-        _lastMovementAt = DateTime.now();
-        currentSpeedKmh = speed;
-        points.add(_toTrackPoint(pos));
-      }
-      notifyListeners();
-      return;
-    }
-
-    if (state != RecordingState.recording) {
-      notifyListeners();
-      return;
-    }
-
-    final last = _lastPosition;
-    var segmentDistance = 0.0;
-    if (last != null) {
-      segmentDistance = Geolocator.distanceBetween(
-        last.latitude,
-        last.longitude,
-        pos.latitude,
-        pos.longitude,
-      );
-      // Abaikan lompatan GPS yang tidak masuk akal dan getaran diam.
-      if (segmentDistance >= 1 && segmentDistance < 100) {
-        distanceMeters += segmentDistance;
-      } else {
-        segmentDistance = 0;
-      }
-      final elevDiff = pos.altitude - last.altitude;
-      if (elevDiff > 1 && elevDiff < 30) {
-        elevationGainMeters += elevDiff;
-      }
-    }
-
-    _lastPosition = pos;
-    points.add(_toTrackPoint(pos));
-    currentSpeedKmh = speed;
-    if (speed > maxSpeedKmh && speed < 180) {
-      maxSpeedKmh = speed;
-    }
-    if (speed >= 1 || segmentDistance >= 3) {
-      _lastMovementAt = DateTime.now();
-    }
-    _checkVoiceAnnouncement();
-    notifyListeners();
   }
 
   TrackPoint _toTrackPoint(Position pos) => TrackPoint(
@@ -359,6 +290,7 @@ class RecordingController extends ChangeNotifier {
         state != RecordingState.autoPaused) {
       return;
     }
+    _syncClock();
     state = RecordingState.paused;
     currentSpeedKmh = 0;
     _positionSub?.pause();
@@ -371,9 +303,11 @@ class RecordingController extends ChangeNotifier {
         state != RecordingState.autoPaused) {
       return;
     }
+    _syncClock();
     state = RecordingState.recording;
     _lastPosition = null; // Jangan hitung jarak selama jeda.
     _lastMovementAt = DateTime.now();
+    _lastClockTickAt = DateTime.now();
     if (_positionSub == null) {
       _listenPosition();
     } else {
@@ -400,6 +334,7 @@ class RecordingController extends ChangeNotifier {
 
   /// Menghentikan perekaman dan mengembalikan aktivitas siap simpan.
   ActivityModel finish() {
+    _syncClock();
     _timer?.cancel();
     _positionSub?.cancel();
     _positionSub = null;
@@ -426,7 +361,21 @@ class RecordingController extends ChangeNotifier {
       source: 'manual',
     );
     state = RecordingState.idle;
+    points.clear();
+    laps.clear();
+    elapsedSeconds = 0;
+    stoppedSeconds = 0;
+    distanceMeters = 0;
     currentSpeedKmh = 0;
+    maxSpeedKmh = 0;
+    elevationGainMeters = 0;
+    lastAnnouncement = null;
+    _lastPosition = null;
+    _autoPausePosition = null;
+    _lastMovementAt = null;
+    _lastClockTickAt = null;
+    _lapStartDistance = 0;
+    _lapStartSeconds = 0;
     unawaited(RecordingNotificationService.cancel());
     unawaited(_clearPersistedSession());
     notifyListeners();
