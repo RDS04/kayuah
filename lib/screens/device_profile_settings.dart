@@ -161,6 +161,67 @@ extension _DeviceProfileSettings on DeviceProfileScreenState {
               );
             },
           ),
+          divider(),
+          ListenableBuilder(
+            listenable: AppUpdateService.instance,
+            builder: (context, _) {
+              final updater = AppUpdateService.instance;
+              final update = updater.availableUpdate;
+              final subtitle = updater.downloading
+                  ? 'Mengunduh v${update?.version ?? ''} (${(updater.downloadProgress * 100).round()}%)…'
+                  : updater.errorMessage ??
+                      updater.statusMessage ??
+                      'Versi saat ini ${AppUpdateService.currentVersion} · ketuk untuk cek';
+              return Column(
+                children: [
+                  ListTile(
+                    leading: Icon(
+                      update != null
+                          ? Icons.system_update_rounded
+                          : Icons.system_update_alt_outlined,
+                      color: update != null ? AppColors.signOrange : null,
+                    ),
+                    title: const Text('Cek Update Software'),
+                    subtitle: Text(subtitle),
+                    trailing: updater.checking
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : update != null
+                            ? FilledButton(
+                                onPressed: updater.downloading
+                                    ? null
+                                    : updater.downloadAndInstallUpdate,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.signOrange,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                ),
+                                child: const Text('Update'),
+                              )
+                            : const Icon(Icons.chevron_right),
+                    onTap: updater.checking || updater.downloading
+                        ? null
+                        : () => updater.checkForUpdate(),
+                  ),
+                  if (updater.downloading)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: LinearProgressIndicator(
+                        value: updater.downloadProgress > 0
+                            ? updater.downloadProgress
+                            : null,
+                        color: AppColors.signOrange,
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
         ],
       ),
     );

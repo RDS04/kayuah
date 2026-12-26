@@ -11,17 +11,167 @@ extension _AlatPainterFaces on _AlatPainter {
     Offset titik(double x, double y) => proyeksi(_V3(x, y, z)).titik;
     final double skala = proyeksi(const _V3(0, 0, z)).skala;
 
-    // Layar peta biru gelap dengan sudut membulat.
-    final screenPts = _roundedProfile(0.61, 1.35, -0.75, 0.10, cornerSteps: 4);
+    // Bingkai kaca gelap di sekeliling layar.
+    final bezelPts = _roundedProfile(0.65, 1.40, -0.80, 0.13, cornerSteps: 6);
+    final Path bezel = Path()
+      ..addPolygon([for (final p in bezelPts) titik(p.x, p.y)], true);
+    canvas.drawPath(bezel, Paint()..color = const Color(0xFF15181E));
+
+    // Layar perangkat dengan sudut membulat.
+    final screenPts = _roundedProfile(0.60, 1.34, -0.74, 0.10, cornerSteps: 6);
     final Path layar = Path()
       ..addPolygon(
         [for (final p in screenPts) titik(p.x, p.y)],
         true,
       );
-    canvas.drawPath(layar, Paint()..color = const Color(0xFF103456));
+    final Color screenBg = !isConnected
+        ? const Color(0xFF0E141B)
+        : (connectPulse < 1.0
+            ? const Color(0xFF0D2319)
+            : const Color(0xFF103456));
+    canvas.drawPath(layar, Paint()..color = screenBg);
     canvas.save();
     canvas.clipPath(layar);
 
+    if (!isConnected) {
+      _gambarLayarTerputus(canvas, proyeksi, z);
+    } else if (connectPulse < 1.0) {
+      _gambarLayarReady(canvas, proyeksi, z);
+    } else {
+      _gambarLayarPeta(canvas, proyeksi, titik, skala, z);
+    }
+    // Kilau kaca diagonal halus di sudut kiri atas layar.
+    final Path kilauKaca = Path()
+      ..moveTo(titik(-0.60, 1.34).dx, titik(-0.60, 1.34).dy)
+      ..lineTo(titik(0.18, 1.34).dx, titik(0.18, 1.34).dy)
+      ..lineTo(titik(-0.60, 0.25).dx, titik(-0.60, 0.25).dy)
+      ..close();
+    canvas.drawPath(
+      kilauKaca,
+      Paint()..color = Colors.white.withValues(alpha: 0.05),
+    );
+    canvas.restore();
+
+    canvas.drawPath(
+      layar,
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+
+    // LED status di bingkai atas.
+    final _Proyeksi led = proyeksi(const _V3(0.68, 1.52, z));
+    canvas.drawCircle(
+      led.titik,
+      math.max(2.5, skala * 0.035),
+      Paint()..color = warnaLed,
+    );
+  }
+
+  void _gambarLayarTerputus(
+    Canvas canvas,
+    _Proyeksi Function(_V3) proyeksi,
+    double z,
+  ) {
+    final Color ikonWarna = isSearching ? _cyan : const Color(0xFFFF7A45);
+    _transformPlane(canvas, proyeksi, 0, 0.42, z, () {
+      canvas.drawCircle(
+        Offset.zero,
+        0.30,
+        Paint()..color = ikonWarna.withValues(alpha: 0.15),
+      );
+      canvas.drawCircle(
+        Offset.zero,
+        0.30,
+        Paint()
+          ..color = ikonWarna.withValues(alpha: 0.65)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.025,
+      );
+      // Simbol Bluetooth klasik di tengah lingkaran.
+      final Path bt = Path()
+        ..moveTo(-0.08, -0.09)
+        ..lineTo(0.09, 0.08)
+        ..lineTo(0.0, 0.17)
+        ..lineTo(0.0, -0.17)
+        ..lineTo(0.09, -0.08)
+        ..lineTo(-0.08, 0.09);
+      canvas.drawPath(
+        bt,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.032
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+      if (!isSearching) {
+        // Garis silang tanda Bluetooth belum terhubung.
+        canvas.drawLine(
+          const Offset(-0.20, -0.20),
+          const Offset(0.20, 0.20),
+          Paint()
+            ..color = ikonWarna
+            ..strokeWidth = 0.036
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+    });
+    _teks3D(canvas, proyeksi, isSearching ? 'MENCARI...' : 'TERPUTUS', 0, -0.06,
+        z, 0.13, Colors.white, FontWeight.w800);
+    _teks3D(canvas, proyeksi,
+        isSearching ? 'Bluetooth BLE' : 'BT Tidak Terhubung', 0, -0.25, z, 0.085,
+        Colors.white.withValues(alpha: 0.65), FontWeight.w600);
+  }
+
+  void _gambarLayarReady(
+    Canvas canvas,
+    _Proyeksi Function(_V3) proyeksi,
+    double z,
+  ) {
+    final t = connectPulse.clamp(0.0, 1.0);
+    _transformPlane(canvas, proyeksi, 0, 0.44, z, () {
+      canvas.drawCircle(
+        Offset.zero,
+        0.22 + t * 0.16,
+        Paint()
+          ..color = _hijau.withValues(alpha: (1 - t) * 0.55)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.03,
+      );
+      canvas.drawCircle(
+        Offset.zero,
+        0.26,
+        Paint()..color = _hijau.withValues(alpha: 0.22),
+      );
+      final Path check = Path()
+        ..moveTo(-0.11, 0.01)
+        ..lineTo(-0.02, 0.10)
+        ..lineTo(0.13, -0.09);
+      canvas.drawPath(
+        check,
+        Paint()
+          ..color = _hijau
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.045
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    });
+    _teks3D(canvas, proyeksi, 'READY', 0, -0.06, z, 0.18, Colors.white,
+        FontWeight.w900);
+    _teks3D(canvas, proyeksi, 'Terhubung BLE', 0, -0.26, z, 0.09, _hijau,
+        FontWeight.w700);
+  }
+
+  void _gambarLayarPeta(
+    Canvas canvas,
+    _Proyeksi Function(_V3) proyeksi,
+    Offset Function(double, double) titik,
+    double skala,
+    double z,
+  ) {
     if (mapTile != null) {
       _transformPlane(canvas, proyeksi, 0, 0.30, z, () {
         final src = Rect.fromLTWH(
@@ -30,20 +180,29 @@ extension _AlatPainterFaces on _AlatPainter {
           mapTile!.width.toDouble(),
           mapTile!.height.toDouble(),
         );
-        const dst = Rect.fromLTWH(-0.72, -1.10, 1.44, 2.20);
+        const dst = Rect.fromLTWH(-0.95, -1.12, 1.90, 2.24);
         canvas.drawImageRect(
           mapTile!,
           src,
           dst,
-          Paint()..filterQuality = FilterQuality.medium,
-        );
-        // Lapisan gelap tipis agar rute dan teks navigasi tetap kontras.
-        canvas.drawRect(
-          dst,
-          Paint()..color = const Color(0xFF0B1C2E).withValues(alpha: 0.25),
+          Paint()..filterQuality = FilterQuality.high,
         );
       });
-    } else {
+      // Titik posisi GPS biru asli di tengah peta.
+      final Offset posisi = titik(0, 0.28);
+      canvas.drawCircle(
+        posisi,
+        skala * 0.085,
+        Paint()..color = const Color(0xFF1E6BF1).withValues(alpha: 0.26),
+      );
+      canvas.drawCircle(posisi, skala * 0.055, Paint()..color = Colors.white);
+      canvas.drawCircle(
+        posisi,
+        skala * 0.038,
+        Paint()..color = const Color(0xFF1E6BF1),
+      );
+      return;
+    }
       // Jalan-jalan peta samar saat offline.
       final Paint jalan = Paint()
         ..color = const Color(0xFF2E6EA6)
@@ -76,7 +235,6 @@ extension _AlatPainterFaces on _AlatPainter {
           ..strokeWidth = math.max(2, skala * 0.07)
           ..style = PaintingStyle.stroke,
       );
-    }
 
     // Rute cyan.
     const List<List<double>> rute = [
@@ -153,23 +311,6 @@ extension _AlatPainterFaces on _AlatPainter {
     // Tombol kompas dan cari bulat di kanan bawah layar.
     _tombolLayar(canvas, titik(0.42, -0.28), skala * 0.11, true);
     _tombolLayar(canvas, titik(0.42, -0.58), skala * 0.11, false);
-    canvas.restore();
-
-    canvas.drawPath(
-      layar,
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.35)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
-    );
-
-    // LED status di bingkai atas.
-    final _Proyeksi led = proyeksi(const _V3(0.68, 1.52, z));
-    canvas.drawCircle(
-      led.titik,
-      math.max(2.5, skala * 0.035),
-      Paint()..color = warnaLed,
-    );
   }
 
   void _tombolLayar(Canvas canvas, Offset pusat, double r, bool kompas) {
@@ -246,7 +387,7 @@ extension _AlatPainterFaces on _AlatPainter {
     _teks3D(
       canvas,
       proyeksi,
-      'KAYUH',
+      'KAYUAH',
       0,
       -0.12,
       z,

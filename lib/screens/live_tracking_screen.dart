@@ -65,7 +65,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   String _generateCode() {
     final random = math.Random.secure();
     final number = 1000 + random.nextInt(9000);
-    return 'KAYUH-$number';
+    return 'KAYUAH-$number';
   }
 
   Future<void> _copyCode() async {
@@ -251,7 +251,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                     ),
                     child: Text(
                       _settings.liveCode.isEmpty
-                          ? 'KAYUH-â€¢â€¢â€¢â€¢'
+                          ? 'KAYUAH-••••'
                           : _settings.liveCode,
                       textAlign: TextAlign.center,
                       style: const TextStyle(

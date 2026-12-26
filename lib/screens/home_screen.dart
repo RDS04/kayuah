@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_map/flutter_map.dart';
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/activity.dart';
 import '../models/activity_mode.dart';
+import '../services/app_update_service.dart';
 import '../services/database_helper.dart';
 import '../services/settings_service.dart';
 import '../services/weather_service.dart';
@@ -20,6 +22,7 @@ import 'share_studio_screen.dart';
 part 'home_stats_cards.dart';
 part 'home_secondary_cards.dart';
 part 'home_feed_cards.dart';
+part 'home_update_banner.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback onStartRecording;
@@ -64,6 +67,7 @@ class HomeScreenState extends State<HomeScreen>
     );
     reload();
     _loadWeather();
+    unawaited(AppUpdateService.instance.checkForUpdate(silent: true));
   }
 
   @override
@@ -190,7 +194,7 @@ class HomeScreenState extends State<HomeScreen>
             KayuhLogo(size: 30),
             SizedBox(width: 8),
             Text(
-              'KAYUH',
+              'KAYUAH',
               style: TextStyle(
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1.0,
@@ -230,6 +234,7 @@ class HomeScreenState extends State<HomeScreen>
               child: ListView(
                 padding: const EdgeInsets.only(bottom: 28),
                 children: [
+                  _updateOfferBanner(),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                     child: _statisticsCard(

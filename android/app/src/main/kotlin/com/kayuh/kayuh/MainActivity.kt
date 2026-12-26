@@ -12,20 +12,25 @@ import android.view.Surface
 import android.view.WindowManager
 import android.content.Intent
 import android.net.Uri
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 class MainActivity : FlutterActivity() {
     companion object {
         private const val COMPASS_CHANNEL = "com.kayuh.kayuh/compass"
         private const val NOTIF_CHANNEL = "com.kayuh.kayuh/notification"
         private const val OAUTH_CHANNEL = "com.kayuh.kayuh/oauth"
+        private const val BLE_CHANNEL = "com.kayuh.kayuh/ble"
+        private const val UPDATE_CHANNEL = "com.kayuh.kayuh/update"
     }
 
     private var notifChannel: MethodChannel? = null
     private var notifActionReceiver: BroadcastReceiver? = null
+    private var bleHelper: BlePermissionHelper? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -75,6 +80,69 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+
+        val ble = BlePermissionHelper(this)
+        bleHelper = ble
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BLE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "ensureBluetoothReady") {
+                    ble.ensureBluetoothReady(result)
+                } else {
+                    result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "installApk") {
+                    val path = call.argument<String>("path")
+                    if (path.isNullOrBlank()) {
+                        result.error("INVALID_PATH", "Path APK kosong", null)
+                    } else {
+                        try {
+                            val file = File(path)
+                            val uri = FileProvider.getUriForFile(
+                                this,
+                                "$packageName.fileprovider",
+                                file,
+                            )
+                            val intent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(
+                                    uri,
+                                    "application/vnd.android.package-archive",
+                                )
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("INSTALL_ERROR", e.message, null)
+                        }
+                    }
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        if (bleHelper?.onRequestPermissionsResult(requestCode, grantResults) == true) {
+            return
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (bleHelper?.onActivityResult(requestCode, resultCode) == true) {
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     private fun registerNotifActionReceiver() {

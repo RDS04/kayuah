@@ -422,6 +422,21 @@ class _SplashPainter extends CustomPainter {
       RRect.fromRectAndRadius(fill, const Radius.circular(2)),
       Paint()..color = _orange,
     );
+    final pct = (p * 100).clamp(0, 100).round();
+    final tp = TextPainter(
+      text: TextSpan(
+        text: '$pct%',
+        style: const TextStyle(
+          color: _black,
+          fontSize: 13,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.4,
+          fontFeatures: [FontFeature.tabularFigures()],
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset((size.width - tp.width) / 2, rect.bottom + 10));
   }
 
   @override

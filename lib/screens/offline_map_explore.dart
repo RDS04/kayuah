@@ -233,21 +233,39 @@ extension _OfflineMapExplore on _OfflineMapScreenState {
                       controller: _searchController,
                       onChanged: _onQueryChanged,
                       textInputAction: TextInputAction.search,
+                      textAlignVertical: TextAlignVertical.center,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
                       onSubmitted: _searchOnline,
                       decoration: InputDecoration(
+                        isDense: true,
                         hintText: _isOnline
                             ? 'Cari wilayah atau tempat tujuan...'
                             : 'Peta Offline · cari area...',
+                        hintStyle: const TextStyle(fontSize: 14),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 12),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        suffixIconConstraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
                         suffixIcon: (_query.isNotEmpty ||
                                 _selected != null ||
                                 _routePoints.isNotEmpty)
                             ? IconButton(
                                 tooltip: 'Reset pencarian',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 36,
+                                  minHeight: 36,
+                                ),
                                 icon: const Icon(Icons.close, size: 18),
                                 onPressed: _resetSearch,
                               )

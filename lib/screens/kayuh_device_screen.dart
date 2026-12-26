@@ -4,8 +4,11 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+
+import '../services/kayuh_ble_service.dart';
 
 part 'kayuh_device_painter.dart';
 part 'kayuh_device_faces.dart';
@@ -13,7 +16,6 @@ part 'kayuh_device_widgets.dart';
 
 /// Warna identitas KAYUAH.
 const Color _oranye = Color(0xFFD94F1E);
-const Color _aspal = Color(0xFF232323);
 const Color _abu = Color(0xFF9EA4AB);
 const Color _garis = Color(0xFFE3E0DA);
 const Color _hijau = Color(0xFF2ECC71);
@@ -37,55 +39,51 @@ class KayuhDeviceButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: _garis),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onPressed ??
-            () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => KayuhDeviceScreen(
-                    onConnectionChanged: onConnectionChanged,
-                  ),
-                ),
-              );
-            },
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              const Icon(Icons.memory_outlined, size: 21, color: _aspal),
-              if (connected)
-                Positioned(
-                  right: 6,
-                  top: 6,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF1E7A46),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-            ],
+    return ListenableBuilder(
+      listenable: KayuhBleService.instance,
+      builder: (context, _) {
+        final isLiveConnected = connected || KayuhBleService.instance.isConnected;
+        return Material(
+          color: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(11),
+            side: BorderSide(
+              color: isLiveConnected
+                  ? const Color(0xFF1E7A46).withValues(alpha: 0.45)
+                  : _garis,
+            ),
           ),
-        ),
-      ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(11),
+            onTap: onPressed ??
+                () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => KayuhDeviceScreen(
+                        onConnectionChanged: onConnectionChanged,
+                      ),
+                    ),
+                  );
+                },
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: Center(
+                child: CustomPaint(
+                  size: const Size(26, 26),
+                  painter: _DeviceIconPainter(connected: isLiveConnected),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-enum _StatusKoneksi { terputus, mencari, terhubung }
-
-/// Layar perangkat: model 3D alat ESP32-S3 dengan studio gelap & inersia halus.
+/// Layar perangkat: model 3D alat + koneksi BLE nyata ke Arduino R4 / ESP32-S3.
 class KayuhDeviceScreen extends StatefulWidget {
   const KayuhDeviceScreen({super.key, this.onConnectionChanged});
 
@@ -98,7 +96,7 @@ class KayuhDeviceScreen extends StatefulWidget {
 class _KayuhDeviceScreenState extends State<KayuhDeviceScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ticker;
-  Timer? _timerKoneksi;
+  final KayuhBleService _ble = KayuhBleService.instance;
 
   double _yaw = -0.55;
   double _pitch = 0.22;
@@ -113,12 +111,15 @@ class _KayuhDeviceScreenState extends State<KayuhDeviceScreen>
   );
   Duration _elapsed = Duration.zero;
   Duration _elapsedTerakhir = Duration.zero;
-  _StatusKoneksi _status = _StatusKoneksi.terputus;
   ui.Image? _mapTileImage;
+  bool _wasConnected = false;
+  DateTime? _connectAnimAt;
 
   @override
   void initState() {
     super.initState();
+    _wasConnected = _ble.isConnected;
+    _ble.addListener(_onBleChanged);
     _ticker = AnimationController(
       vsync: this,
       duration: const Duration(days: 1),
@@ -128,30 +129,114 @@ class _KayuhDeviceScreenState extends State<KayuhDeviceScreen>
     unawaited(_loadRealMapTile());
   }
 
+  void _onBleChanged() {
+    widget.onConnectionChanged?.call(_ble.isConnected);
+    if (!_wasConnected && _ble.isConnected) {
+      _connectAnimAt = DateTime.now();
+      _keSudut(0);
+    } else if (!_ble.isConnected) {
+      _connectAnimAt = null;
+    }
+    _wasConnected = _ble.isConnected;
+    if (mounted) setState(() {});
+  }
+
+  double get _connectPulse {
+    final at = _connectAnimAt;
+    if (at == null) return 0.0;
+    final ms = DateTime.now().difference(at).inMilliseconds;
+    if (ms >= 1800) return 1.0;
+    return (ms / 1800.0).clamp(0.0, 1.0);
+  }
+
   Future<void> _loadRealMapTile() async {
     try {
-      final uri = Uri.parse(
-        'https://tile.openstreetmap.org/15/25517/16468.png',
+      var lat = _ble.lat ?? -0.9492;
+      var lng = _ble.lng ?? 100.3543;
+      if (_ble.lat == null) {
+        try {
+          final pos = await Geolocator.getLastKnownPosition();
+          if (pos != null) {
+            lat = pos.latitude;
+            lng = pos.longitude;
+          }
+        } catch (_) {}
+      }
+      const zoom = 16;
+      const n = 1 << zoom;
+      final xFrac = (lng + 180.0) / 360.0 * n;
+      final latRad = lat * math.pi / 180.0;
+      final yFrac = (1.0 -
+              math.log(math.tan(latRad) + 1.0 / math.cos(latRad)) / math.pi) /
+          2.0 *
+          n;
+      final tx = xFrac.floor();
+      final ty = yFrac.floor();
+      const offsets = [
+        (0, 0),
+        (1, 0),
+        (0, 1),
+        (1, 1),
+      ];
+      final images = await Future.wait(
+        offsets.map((o) => _fetchTileImage(zoom, tx + o.$1, ty + o.$2)),
       );
-      final resp = await http
-          .get(uri, headers: const {'User-Agent': 'kayuh-flutter-app/1.1'})
-          .timeout(const Duration(seconds: 6));
-      if (resp.statusCode != 200 || !mounted) return;
-      final codec = await ui.instantiateImageCodec(resp.bodyBytes);
-      final frame = await codec.getNextFrame();
-      if (!mounted) {
-        frame.image.dispose();
+      if (!mounted || images.every((e) => e == null)) {
+        for (final img in images) {
+          img?.dispose();
+        }
         return;
       }
-      setState(() => _mapTileImage = frame.image);
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      for (var i = 0; i < offsets.length; i++) {
+        final img = images[i];
+        if (img == null) continue;
+        canvas.drawImage(
+          img,
+          Offset(offsets[i].$1 * 256.0, offsets[i].$2 * 256.0),
+          Paint(),
+        );
+        img.dispose();
+      }
+      final picture = recorder.endRecording();
+      final stitched = await picture.toImage(512, 512);
+      if (!mounted) {
+        stitched.dispose();
+        return;
+      }
+      setState(() => _mapTileImage = stitched);
     } catch (_) {
       // Offline: tetap gunakan peta vektor bawaan di layar alat.
     }
   }
 
+  Future<ui.Image?> _fetchTileImage(int z, int x, int y) async {
+    final urls = [
+      'https://mt1.google.com/vt/lyrs=m&x=$x&y=$y&z=$z',
+      'https://tile.openstreetmap.org/$z/$x/$y.png',
+    ];
+    for (final url in urls) {
+      try {
+        final resp = await http
+            .get(
+              Uri.parse(url),
+              headers: const {'User-Agent': 'kayuh-flutter-app/1.1'},
+            )
+            .timeout(const Duration(seconds: 5));
+        if (resp.statusCode == 200 && resp.bodyBytes.isNotEmpty) {
+          final codec = await ui.instantiateImageCodec(resp.bodyBytes);
+          final frame = await codec.getNextFrame();
+          return frame.image;
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
   @override
   void dispose() {
-    _timerKoneksi?.cancel();
+    _ble.removeListener(_onBleChanged);
     _ticker.dispose();
     _mapTileImage?.dispose();
     super.dispose();
@@ -165,7 +250,7 @@ class _KayuhDeviceScreenState extends State<KayuhDeviceScreen>
     if (rawDt <= 0) return;
     final double dt = rawDt.clamp(0.001, 0.05);
 
-    bool berubah = _status == _StatusKoneksi.mencari;
+    bool berubah = _ble.isBusy || (_connectAnimAt != null && _connectPulse < 1.0);
     if (_targetYaw != null) {
       final double k = 1.0 - math.exp(-8.5 * dt);
       final double dy = _targetYaw! - _yaw;
@@ -224,50 +309,44 @@ class _KayuhDeviceScreenState extends State<KayuhDeviceScreen>
     });
   }
 
-  void _hubungkan() {
-    if (_status == _StatusKoneksi.terhubung) {
-      _timerKoneksi?.cancel();
-      setState(() => _status = _StatusKoneksi.terputus);
-      widget.onConnectionChanged?.call(false);
-      return;
+  Future<void> _hubungkan() async {
+    if (_ble.isConnected) {
+      await _ble.disconnect();
+    } else {
+      await _ble.connectToKayuh();
     }
-    if (_status == _StatusKoneksi.mencari) return;
-    setState(() => _status = _StatusKoneksi.mencari);
-    _timerKoneksi?.cancel();
-    _timerKoneksi = Timer(const Duration(milliseconds: 1600), () {
-      if (!mounted) return;
-      setState(() => _status = _StatusKoneksi.terhubung);
-      widget.onConnectionChanged?.call(true);
-    });
   }
 
   Color get _warnaLed {
-    switch (_status) {
-      case _StatusKoneksi.terhubung:
+    switch (_ble.status) {
+      case KayuhBleStatus.connected:
         return _hijau;
-      case _StatusKoneksi.mencari:
+      case KayuhBleStatus.scanning:
+      case KayuhBleStatus.connecting:
         final bool nyala = (_elapsed.inMilliseconds ~/ 280).isEven;
         return nyala ? _cyan : const Color(0xFF0E5A66);
-      case _StatusKoneksi.terputus:
+      case KayuhBleStatus.disconnected:
         return const Color(0xFF8A4A2B);
     }
   }
 
   String get _labelStatus {
-    switch (_status) {
-      case _StatusKoneksi.terhubung:
-        return 'Terhubung';
-      case _StatusKoneksi.mencari:
-        return 'Mencari…';
-      case _StatusKoneksi.terputus:
+    switch (_ble.status) {
+      case KayuhBleStatus.connected:
+        return 'Terhubung · ${_ble.deviceName}';
+      case KayuhBleStatus.scanning:
+        return 'Mencari Kayuh-R4…';
+      case KayuhBleStatus.connecting:
+        return 'Menyambungkan…';
+      case KayuhBleStatus.disconnected:
         return 'Belum terhubung';
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool terhubung = _status == _StatusKoneksi.terhubung;
-    final bool mencari = _status == _StatusKoneksi.mencari;
+    final bool terhubung = _ble.isConnected;
+    final bool mencari = _ble.isBusy;
     return Scaffold(
       backgroundColor: const Color(0xFF12161B),
       body: Column(
@@ -327,6 +406,12 @@ class _KayuhDeviceScreenState extends State<KayuhDeviceScreen>
                               zoom: _zoom,
                               warnaLed: _warnaLed,
                               mapTile: _mapTileImage,
+                              connectPulse: _connectPulse,
+                              isConnected: terhubung,
+                              isSearching: mencari,
+                              floatY: math.sin(
+                                      _elapsed.inMicroseconds / 1e6 * 1.6) *
+                                  0.025,
                             ),
                             child: const SizedBox.expand(),
                           ),
@@ -339,6 +424,13 @@ class _KayuhDeviceScreenState extends State<KayuhDeviceScreen>
                       top: 12,
                       child: _buildTopOverlay(terhubung, mencari),
                     ),
+                    if (terhubung && _connectAnimAt != null)
+                      Positioned(
+                        left: 16,
+                        right: 16,
+                        top: 98,
+                        child: _buildConnectedBanner(),
+                      ),
                     Positioned(
                       left: 0,
                       right: 0,

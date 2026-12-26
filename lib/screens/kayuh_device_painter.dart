@@ -56,6 +56,10 @@ class _AlatPainter extends CustomPainter {
     required this.zoom,
     required this.warnaLed,
     this.mapTile,
+    this.connectPulse = 0.0,
+    this.isConnected = false,
+    this.isSearching = false,
+    this.floatY = 0.0,
   });
 
   final double yaw;
@@ -63,6 +67,10 @@ class _AlatPainter extends CustomPainter {
   final double zoom;
   final Color warnaLed;
   final ui.Image? mapTile;
+  final double connectPulse;
+  final bool isConnected;
+  final bool isSearching;
+  final double floatY;
 
   static const double _lebar = 0.80;
   static const double _atas = 1.62;
@@ -86,8 +94,11 @@ class _AlatPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double unit = math.min(size.width / 4.3, size.height / 4.7) * zoom;
-    final Offset pusat = Offset(size.width / 2, size.height / 2 + unit * 0.18);
+    final double unit = math.min(size.width / 3.6, size.height / 3.9) * zoom;
+    final Offset pusat = Offset(
+      size.width / 2,
+      size.height / 2 + unit * (0.22 - floatY),
+    );
 
     _Proyeksi proyeksi(_V3 p) {
       final _V3 r = _putar(p);
@@ -104,101 +115,62 @@ class _AlatPainter extends CustomPainter {
 
     final List<_Wajah> wajah = <_Wajah>[];
     _tambahCasingHalus(wajah);
-    // Sirip dudukan/antena atas dengan sudut miring halus.
+    // Tombol fisik samping (power & lap) bergaya aluminium gelap.
     _tambahKotakBulat(
       wajah,
-      const _V3(0, 1.73, -0.11),
-      const _V3(0.92, 0.22, 0.13),
-      const Color(0xFFD64C1B),
+      const _V3(0.81, 0.72, 0.0),
+      const _V3(0.06, 0.34, 0.14),
+      const Color(0xFF24282E),
+      kilau: 0.30,
     );
     _tambahKotakBulat(
       wajah,
-      const _V3(-0.28, 1.67, -0.02),
-      const _V3(0.14, 0.12, 0.14),
-      const Color(0xFFC24315),
+      const _V3(0.81, 0.22, 0.0),
+      const _V3(0.06, 0.26, 0.14),
+      const Color(0xFF24282E),
+      kilau: 0.30,
     );
     _tambahKotakBulat(
       wajah,
-      const _V3(0.28, 1.67, -0.02),
-      const _V3(0.14, 0.12, 0.14),
-      const Color(0xFFC24315),
+      const _V3(-0.81, 0.50, 0.0),
+      const _V3(0.06, 0.30, 0.14),
+      const Color(0xFF24282E),
+      kilau: 0.30,
     );
 
-    // Pelat dudukan + leher + klem stang gelap.
-    _tambahKotakBulat(
-      wajah,
-      const _V3(0, -1.00, 0),
-      const _V3(0.84, 0.13, 0.56),
-      const Color(0xFF282B30),
-      kilau: 0.20,
-    );
-    _tambahSilinderY(
-      wajah,
-      -1.02,
-      -1.85,
-      0,
-      0,
-      0.16,
-      const Color(0xFF33373E),
-      kilau: 0.24,
-    );
-    _tambahSilinderX(
-      wajah,
-      -0.30,
-      0.30,
-      -1.95,
-      0.24,
-      const Color(0xFF26292E),
-      kilau: 0.22,
-    );
-
-    // Stang metalik halus + grip karet kiri-kanan.
-    _tambahSilinderX(
-      wajah,
-      -1.68,
-      1.68,
-      -1.95,
-      0.13,
-      const Color(0xFFAAB2B8),
-      kilau: 0.45,
-    );
-    _tambahSilinderX(
-      wajah,
-      -1.72,
-      -1.08,
-      -1.95,
-      0.17,
-      const Color(0xFF1E2024),
-      kilau: 0.14,
-    );
-    _tambahSilinderX(
-      wajah,
-      1.08,
-      1.72,
-      -1.95,
-      0.17,
-      const Color(0xFF1E2024),
-      kilau: 0.14,
-    );
-
-    // Aura studio hangat + bayangan lantai lembut.
-    final _Proyeksi aura = proyeksi(const _V3(0, 0.2, -0.5));
+    // Aura studio hangat / hijau saat terhubung + gelombang sinyal + bayangan.
+    final _Proyeksi aura = proyeksi(const _V3(0, 0.35, -0.5));
     canvas.drawCircle(
       aura.titik,
-      unit * 2.0,
+      unit * 1.9,
       Paint()
-        ..color = _oranye.withValues(alpha: 0.13)
+        ..color = (isConnected ? _hijau : _oranye)
+            .withValues(alpha: isConnected ? 0.18 : 0.13)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 46),
     );
-    final _Proyeksi bayangan = proyeksi(const _V3(0, -2.26, 0));
+    if (connectPulse > 0 && connectPulse < 1) {
+      for (var ring = 0; ring < 3; ring++) {
+        final t = ((connectPulse * 1.4) - ring * 0.22).clamp(0.0, 1.0);
+        if (t <= 0 || t >= 1) continue;
+        canvas.drawCircle(
+          aura.titik,
+          unit * (0.9 + t * 2.1),
+          Paint()
+            ..color = _hijau.withValues(alpha: (1 - t) * 0.55)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3.0 * (1 - t) + 1.0,
+        );
+      }
+    }
+    final _Proyeksi bayangan = proyeksi(const _V3(0, -1.32, 0));
     canvas.drawOval(
       Rect.fromCenter(
         center: bayangan.titik,
-        width: unit * 3.1,
-        height: unit * 0.42,
+        width: unit * 2.1,
+        height: unit * 0.34,
       ),
       Paint()
-        ..color = Colors.black.withValues(alpha: 0.48)
+        ..color = Colors.black.withValues(alpha: 0.45)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
     );
 
@@ -249,7 +221,7 @@ class _AlatPainter extends CustomPainter {
     double topY,
     double bottomY,
     double radius, {
-    int cornerSteps = 5,
+    int cornerSteps = 8,
   }) {
     final pts = <({double x, double y, double nx, double ny})>[];
     final corners = [
@@ -275,16 +247,23 @@ class _AlatPainter extends CustomPainter {
   }
 
   void _tambahCasingHalus(List<_Wajah> wajah) {
-    const double rLuar = 0.22;
-    const double rDalam = 0.16;
-    const double inset = 0.075;
-    const double zMid = _tebal - 0.065;
+    const double rLuar = 0.24;
+    const double rMid = 0.20;
+    const double rDalam = 0.15;
+    const double zMid = _tebal - 0.085;
+    const double zBevel = _tebal - 0.026;
 
     final luar = _roundedProfile(_lebar, _atas, _bawah, rLuar);
+    final mid = _roundedProfile(
+      _lebar - 0.035,
+      _atas - 0.035,
+      _bawah + 0.035,
+      rMid,
+    );
     final dalam = _roundedProfile(
-      _lebar - inset,
-      _atas - inset,
-      _bawah + inset,
+      _lebar - 0.095,
+      _atas - 0.095,
+      _bawah + 0.095,
       rDalam,
     );
 
@@ -313,17 +292,28 @@ class _AlatPainter extends CustomPainter {
       final nx = (luar[i].nx + luar[j].nx) / 2;
       final ny = (luar[i].ny + luar[j].ny) / 2;
 
-      // Bevel depan (halus melengkung).
+      // Bevel depan 2 tahap agar pantulan cahaya melengkung halus.
       wajah.add(_Wajah(
         [
           _V3(dalam[i].x, dalam[i].y, _tebal),
           _V3(dalam[j].x, dalam[j].y, _tebal),
+          _V3(mid[j].x, mid[j].y, zBevel),
+          _V3(mid[i].x, mid[i].y, zBevel),
+        ],
+        _V3(nx * 0.42, ny * 0.42, 0.90),
+        const Color(0xFFE6612E),
+        kilau: 0.30,
+      ));
+      wajah.add(_Wajah(
+        [
+          _V3(mid[i].x, mid[i].y, zBevel),
+          _V3(mid[j].x, mid[j].y, zBevel),
           _V3(luar[j].x, luar[j].y, zMid),
           _V3(luar[i].x, luar[i].y, zMid),
         ],
-        _V3(nx * 0.65, ny * 0.65, 0.76),
-        const Color(0xFFE25B28),
-        kilau: 0.28,
+        _V3(nx * 0.80, ny * 0.80, 0.58),
+        const Color(0xFFDC5423),
+        kilau: 0.24,
       ));
 
       // Dinding samping.
@@ -339,17 +329,28 @@ class _AlatPainter extends CustomPainter {
         kilau: 0.18,
       ));
 
-      // Bevel belakang.
+      // Bevel belakang 2 tahap.
       wajah.add(_Wajah(
         [
           _V3(luar[i].x, luar[i].y, -zMid),
           _V3(luar[j].x, luar[j].y, -zMid),
+          _V3(mid[j].x, mid[j].y, -zBevel),
+          _V3(mid[i].x, mid[i].y, -zBevel),
+        ],
+        _V3(nx * 0.80, ny * 0.80, -0.58),
+        const Color(0xFFC54418),
+        kilau: 0.18,
+      ));
+      wajah.add(_Wajah(
+        [
+          _V3(mid[i].x, mid[i].y, -zBevel),
+          _V3(mid[j].x, mid[j].y, -zBevel),
           _V3(dalam[j].x, dalam[j].y, -_tebal),
           _V3(dalam[i].x, dalam[i].y, -_tebal),
         ],
-        _V3(nx * 0.65, ny * 0.65, -0.76),
-        const Color(0xFFBE4015),
-        kilau: 0.18,
+        _V3(nx * 0.42, ny * 0.42, -0.90),
+        const Color(0xFFBA3F14),
+        kilau: 0.16,
       ));
     }
   }
@@ -378,75 +379,6 @@ class _AlatPainter extends CustomPainter {
     wajah.add(_Wajah([e, a, d, h], const _V3(-1, 0, 0), warna, kilau: kilau));
     wajah.add(_Wajah([e, f, b, a], const _V3(0, 1, 0), warna, kilau: kilau));
     wajah.add(_Wajah([d, c, g, h], const _V3(0, -1, 0), warna, kilau: kilau));
-  }
-
-  void _tambahSilinderX(
-    List<_Wajah> wajah,
-    double x1,
-    double x2,
-    double yPusat,
-    double radius,
-    Color warna, {
-    double kilau = 0.25,
-  }) {
-    const int segmen = 24;
-    for (int i = 0; i < segmen; i++) {
-      final double t1 = i / segmen * math.pi * 2;
-      final double t2 = (i + 1) / segmen * math.pi * 2;
-      _V3 titik(double x, double t) =>
-          _V3(x, yPusat + radius * math.cos(t), radius * math.sin(t));
-      final double tengah = (t1 + t2) / 2;
-      wajah.add(_Wajah(
-        [titik(x1, t1), titik(x2, t1), titik(x2, t2), titik(x1, t2)],
-        _V3(0, math.cos(tengah), math.sin(tengah)),
-        warna,
-        kilau: kilau,
-      ));
-    }
-    for (final double x in [x1, x2]) {
-      wajah.add(_Wajah(
-        [
-          for (int i = 0; i < segmen; i++)
-            _V3(
-              x,
-              yPusat + radius * math.cos(i / segmen * math.pi * 2),
-              radius * math.sin(i / segmen * math.pi * 2),
-            ),
-        ],
-        _V3(x == x1 ? -1 : 1, 0, 0),
-        warna,
-        kilau: kilau * 0.5,
-      ));
-    }
-  }
-
-  void _tambahSilinderY(
-    List<_Wajah> wajah,
-    double y1,
-    double y2,
-    double xPusat,
-    double zPusat,
-    double radius,
-    Color warna, {
-    double kilau = 0.22,
-  }) {
-    const int segmen = 18;
-    for (int i = 0; i < segmen; i++) {
-      final double t1 = i / segmen * math.pi * 2;
-      final double t2 = (i + 1) / segmen * math.pi * 2;
-      _V3 titik(double y, double t) => _V3(
-            xPusat + radius * math.cos(t),
-            y,
-            zPusat + radius * math.sin(t),
-          );
-      final double tengah = (t1 + t2) / 2;
-      wajah.add(_Wajah(
-        [titik(y1, t1), titik(y1, t2), titik(y2, t2), titik(y2, t1)],
-        _V3(math.cos(tengah), 0, math.sin(tengah)),
-        warna,
-        kilau: kilau,
-      ));
-    }
   }
 
   Color _shade(Color warna, double cahaya, double spekular) {
@@ -488,6 +420,10 @@ class _AlatPainter extends CustomPainter {
         lama.pitch != pitch ||
         lama.zoom != zoom ||
         lama.warnaLed != warnaLed ||
-        lama.mapTile != mapTile;
+        lama.mapTile != mapTile ||
+        lama.connectPulse != connectPulse ||
+        lama.isConnected != isConnected ||
+        lama.isSearching != isSearching ||
+        lama.floatY != floatY;
   }
 }

@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models/activity.dart';
 import '../models/activity_mode.dart';
+import '../services/app_update_service.dart';
 import '../services/database_helper.dart';
 import '../services/settings_service.dart';
 import '../services/voice_guide_service.dart';

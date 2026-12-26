@@ -143,7 +143,7 @@ extension _ShareStudioPreview on _ShareStudioScreenState {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'KAYUH PADANG',
+                              'KAYUAH PADANG',
                               style: TextStyle(
                                 color: foreground,
                                 fontSize: 15 * scale,
@@ -152,7 +152,7 @@ extension _ShareStudioPreview on _ShareStudioScreenState {
                               ),
                             ),
                             Text(
-                              '${_activity.mode.label} Â· ${formatDateTime(_activity.startTime)}',
+                              '${_activity.mode.label} · ${formatDateTime(_activity.startTime)}',
                               style: TextStyle(
                                 color: foreground.withValues(alpha: 0.82),
                                 fontSize: 12 * scale,
