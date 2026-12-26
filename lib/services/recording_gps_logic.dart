@@ -33,9 +33,14 @@ extension RecordingGpsLogic on RecordingController {
       headingDegrees = pos.heading;
     }
 
-    // Saat offline di awal, abaikan titik berakurasi sangat buruk (> 65 m)
-    // setelah titik awal terbentuk agar jarak tidak melompat-lompat.
-    if (points.isNotEmpty && pos.accuracy > 65) {
+    // Saat offline (terutama di dalam mobil/motor), akurasi GPS mentah sering
+    // berada di kisaran 70–180 m; hanya abaikan lonjakan ekstrem (> 200 m
+    // untuk kendaraan, > 120 m untuk sepeda/lari/jalan).
+    final maxAllowedAccuracy =
+        (mode == ActivityMode.motor || mode == ActivityMode.mobil)
+            ? 200.0
+            : 120.0;
+    if (points.isNotEmpty && pos.accuracy > maxAllowedAccuracy) {
       _notify();
       return;
     }

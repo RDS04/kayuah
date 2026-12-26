@@ -210,7 +210,9 @@ class RecordingController extends ChangeNotifier {
     final lastMovement = _lastMovementAt;
     if (lastMovement == null) return;
     final stillFor = DateTime.now().difference(lastMovement).inSeconds;
-    if (currentSpeedKmh < 1.2 && stillFor >= 8) {
+    final pauseWaitSeconds =
+        (mode == ActivityMode.motor || mode == ActivityMode.mobil) ? 15 : 10;
+    if (currentSpeedKmh < 1.2 && stillFor >= pauseWaitSeconds) {
       state = RecordingState.autoPaused;
       currentSpeedKmh = 0;
       _autoPausePosition = currentPosition;
@@ -223,7 +225,7 @@ class RecordingController extends ChangeNotifier {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       locationSettings = AndroidSettings(
         accuracy: LocationAccuracy.bestForNavigation,
-        distanceFilter: 3,
+        distanceFilter: 0,
         intervalDuration: const Duration(seconds: 1),
         foregroundNotificationConfig: const ForegroundNotificationConfig(
           notificationTitle: 'Kayuh sedang merekam rute',
@@ -241,14 +243,14 @@ class RecordingController extends ChangeNotifier {
       locationSettings = AppleSettings(
         accuracy: LocationAccuracy.bestForNavigation,
         activityType: ActivityType.fitness,
-        distanceFilter: 3,
+        distanceFilter: 0,
         pauseLocationUpdatesAutomatically: false,
         showBackgroundLocationIndicator: true,
       );
     } else {
       locationSettings = const LocationSettings(
         accuracy: LocationAccuracy.bestForNavigation,
-        distanceFilter: 3,
+        distanceFilter: 0,
       );
     }
 
