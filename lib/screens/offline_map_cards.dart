@@ -79,6 +79,7 @@ extension _OfflineMapCards on _OfflineMapScreenState {
                     urlTemplate:
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.kayuh.kayuh',
+                    tileProvider: KayuhOfflineTileProvider.instance,
                   ),
                   PolygonLayer(
                     polygons: [

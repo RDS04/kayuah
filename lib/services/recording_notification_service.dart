@@ -29,6 +29,13 @@ class RecordingNotificationService {
     } catch (_) {}
   }
 
+  static Future<void> requestIgnoreBatteryOptimization() async {
+    if (!_isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>('requestIgnoreBatteryOptimization');
+    } catch (_) {}
+  }
+
   static Future<void> showOrUpdate({
     required String title,
     required String body,

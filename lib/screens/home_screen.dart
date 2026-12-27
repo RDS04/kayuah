@@ -9,6 +9,7 @@ import '../models/activity.dart';
 import '../models/activity_mode.dart';
 import '../services/app_update_service.dart';
 import '../services/database_helper.dart';
+import '../services/offline_tile_provider.dart';
 import '../services/settings_service.dart';
 import '../services/social_service.dart';
 import '../services/weather_service.dart';
@@ -115,7 +116,7 @@ class HomeScreenState extends State<HomeScreen>
       _weatherError = null;
     });
     try {
-      final weather = await WeatherService().fetchPadang();
+      final weather = await WeatherService().fetchCurrentLocationWeather();
       if (!mounted) return;
       setState(() {
         _weather = weather;

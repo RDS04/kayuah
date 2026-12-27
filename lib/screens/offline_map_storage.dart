@@ -43,6 +43,7 @@ extension _OfflineMapStorage on _OfflineMapScreenState {
         }
         areas = merged;
         await _saveStoredAreas(areas);
+        unawaited(_syncMissingTilesForAreas(areas));
       }
     }
 
@@ -53,6 +54,39 @@ extension _OfflineMapStorage on _OfflineMapScreenState {
     });
   }
 
+  List<int> _zoomsForDetail(_DetailLevel level) => switch (level) {
+        _DetailLevel.hemat => const [13, 14],
+        _DetailLevel.standar => const [13, 14, 15],
+        _DetailLevel.detail => const [13, 14, 15, 16],
+      };
+
+  Future<void> _syncMissingTilesForAreas(List<_StoredArea> areas) async {
+    for (final area in areas) {
+      final hasLocal = await DatabaseHelper.instance.hasTilesForArea(area.id);
+      if (hasLocal) continue;
+      final loc = _offlineCatalog.cast<_OfflineLocation?>().firstWhere(
+            (e) => e?.id == area.id,
+            orElse: () => null,
+          );
+      if (loc == null) continue;
+      final tiles = KayuhOfflineTileProvider.tilesForArea(
+        lat: loc.lat,
+        lng: loc.lng,
+        zooms: const [13, 14],
+      );
+      for (final t in tiles) {
+        try {
+          await KayuhOfflineTileProvider.downloadAndStoreTile(
+            z: t.z,
+            x: t.x,
+            y: t.y,
+            areaId: area.id,
+          );
+        } catch (_) {}
+      }
+    }
+  }
+
   Future<void> _saveStoredAreas([List<_StoredArea>? areas]) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
@@ -61,61 +95,85 @@ extension _OfflineMapStorage on _OfflineMapScreenState {
     );
   }
 
-  void _startDownload(_OfflineLocation location) {
+  Future<void> _startDownload(_OfflineLocation location) async {
     _timers[location.id]?.cancel();
-    _updateState(() => _progress[location.id] = 0);
-    _timers[location.id] = Timer.periodic(
-      const Duration(milliseconds: 120),
-      (timer) async {
-        if (!mounted) {
-          timer.cancel();
-          return;
-        }
-        final next = (_progress[location.id] ?? 0) + 0.045;
-        if (next < 1) {
-          _updateState(() => _progress[location.id] = next);
-          return;
-        }
-        timer.cancel();
-        final now = DateTime.now();
-        final area = _StoredArea(
-          id: location.id,
-          name: location.name,
-          detail:
-              '25×25 km · ${_detailLevel.zoomLabel} · diperbarui ${formatDate(now)}',
-          sizeMb: location.sizeFor(_detailLevel),
-          downloadedAt: now,
-        );
-        _updateState(() {
-          _progress.remove(location.id);
-          _storedAreas = [
-            area,
-            ..._storedAreas.where((stored) => stored.id != location.id),
-          ];
-        });
-        await _saveStoredAreas();
-        if (_userId > 0) {
-          unawaited(
-            const AuthService().saveOfflineMap(
-              baseUrl: _apiBaseUrl,
-              userId: _userId,
-              areaId: area.id,
-              name: area.name,
-              detail: area.detail,
-              sizeMb: area.sizeMb,
-              downloadedAt: area.downloadedAt,
-            ),
-          );
-        }
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Area ${location.name} tersimpan ke akun Anda.',
-            ),
-          ),
-        );
-      },
+    _updateState(() => _progress[location.id] = 0.02);
+
+    final zooms = _zoomsForDetail(_detailLevel);
+    final tiles = KayuhOfflineTileProvider.tilesForArea(
+      lat: location.lat,
+      lng: location.lng,
+      zooms: zooms,
+    );
+
+    var done = 0;
+    var totalBytes = 0;
+    const batchSize = 6;
+    for (var i = 0; i < tiles.length; i += batchSize) {
+      if (!mounted || !_progress.containsKey(location.id)) return;
+      final end = math.min(i + batchSize, tiles.length);
+      final batch = tiles.sublist(i, end);
+      final sizes = await Future.wait(
+        batch.map((t) async {
+          try {
+            return await KayuhOfflineTileProvider.downloadAndStoreTile(
+              z: t.z,
+              x: t.x,
+              y: t.y,
+              areaId: location.id,
+            );
+          } catch (_) {
+            return 0;
+          }
+        }),
+      );
+      for (final s in sizes) {
+        totalBytes += s;
+      }
+      done += batch.length;
+      if (!mounted || !_progress.containsKey(location.id)) return;
+      _updateState(() => _progress[location.id] = done / tiles.length);
+    }
+
+    if (!mounted) return;
+    final now = DateTime.now();
+    final actualMb = totalBytes > 0
+        ? double.parse((totalBytes / (1024 * 1024)).toStringAsFixed(2))
+        : location.sizeFor(_detailLevel);
+    final area = _StoredArea(
+      id: location.id,
+      name: location.name,
+      detail:
+          '${tiles.length} tile (${_detailLevel.zoomLabel}) · diperbarui ${formatDate(now)}',
+      sizeMb: actualMb > 0 ? actualMb : 0.1,
+      downloadedAt: now,
+    );
+    _updateState(() {
+      _progress.remove(location.id);
+      _storedAreas = [
+        area,
+        ..._storedAreas.where((stored) => stored.id != location.id),
+      ];
+    });
+    await _saveStoredAreas();
+    if (_userId > 0) {
+      await const AuthService().saveOfflineMap(
+        baseUrl: _apiBaseUrl,
+        userId: _userId,
+        areaId: area.id,
+        name: area.name,
+        detail: area.detail,
+        sizeMb: area.sizeMb,
+        downloadedAt: area.downloadedAt,
+      );
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Area ${location.name} tersimpan ke database & siap offline.',
+        ),
+      ),
     );
   }
 
@@ -126,6 +184,7 @@ extension _OfflineMapStorage on _OfflineMapScreenState {
           _storedAreas.where((stored) => stored.id != area.id).toList();
       _progress.remove(area.id);
     });
+    await DatabaseHelper.instance.deleteMapTilesForArea(area.id);
     await _saveStoredAreas();
     if (_userId > 0) {
       unawaited(
@@ -156,11 +215,20 @@ extension _OfflineMapStorage on _OfflineMapScreenState {
           if (last.heading >= 0) _gpsHeading = last.heading;
         });
       }
+      final LocationSettings settings =
+          (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+              ? AndroidSettings(
+                  accuracy: LocationAccuracy.bestForNavigation,
+                  distanceFilter: 3,
+                  intervalDuration: const Duration(seconds: 2),
+                  forceLocationManager: true,
+                )
+              : const LocationSettings(
+                  accuracy: LocationAccuracy.high,
+                  distanceFilter: 3,
+                );
       _posSub = Geolocator.getPositionStream(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          distanceFilter: 3,
-        ),
+        locationSettings: settings,
       ).listen((pos) {
         if (!mounted) return;
         _updateState(() {

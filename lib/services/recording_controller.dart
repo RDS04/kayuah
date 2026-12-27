@@ -158,7 +158,8 @@ class RecordingController extends ChangeNotifier {
       return false;
     }
 
-    unawaited(RecordingNotificationService.requestPermission());
+    await RecordingNotificationService.requestPermission();
+    await RecordingNotificationService.requestIgnoreBatteryOptimization();
     return true;
   }
 
@@ -227,10 +228,11 @@ class RecordingController extends ChangeNotifier {
         accuracy: LocationAccuracy.bestForNavigation,
         distanceFilter: 0,
         intervalDuration: const Duration(seconds: 1),
+        forceLocationManager: true,
         foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'Kayuh sedang merekam rute',
+          notificationTitle: 'Kayuah sedang merekam rute',
           notificationText:
-              'Perekaman berjalan di latar belakang hingga tombol Stop ditekan.',
+              'Perekaman GPS tetap berjalan saat layar mati hingga tombol Selesaikan ditekan.',
           enableWakeLock: true,
           setOngoing: true,
           notificationIcon: AndroidResource(

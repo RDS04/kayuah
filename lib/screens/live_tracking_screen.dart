@@ -8,6 +8,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../services/offline_tile_provider.dart';
 import '../services/recording_controller.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';

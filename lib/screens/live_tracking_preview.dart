@@ -52,6 +52,7 @@ class _FamilyPreview extends StatelessWidget {
                     urlTemplate:
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.kayuh.kayuh',
+                    tileProvider: KayuhOfflineTileProvider.instance,
                   ),
                   if (route.length > 1)
                     PolylineLayer(

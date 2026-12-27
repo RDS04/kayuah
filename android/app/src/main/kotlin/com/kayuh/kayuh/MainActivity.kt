@@ -12,6 +12,8 @@ import android.view.Surface
 import android.view.WindowManager
 import android.content.Intent
 import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -44,6 +46,10 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "requestPermission" -> {
                         notifHelper.requestPermission()
+                        result.success(null)
+                    }
+                    "requestIgnoreBatteryOptimization" -> {
+                        requestIgnoreBatteryOptimizationIfNeeded()
                         result.success(null)
                     }
                     "showOrUpdate" -> {
@@ -180,6 +186,21 @@ class MainActivity : FlutterActivity() {
         }
         notifActionReceiver = null
         super.onDestroy()
+    }
+
+    private fun requestIgnoreBatteryOptimizationIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+        if (pm.isIgnoringBatteryOptimizations(packageName)) return
+        val prefs = getSharedPreferences("kayuh_prefs", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("battery_opt_prompted", false)) return
+        prefs.edit().putBoolean("battery_opt_prompted", true).apply()
+        try {
+            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(intent)
+        } catch (_: Exception) {}
     }
 }
 

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/activity_mode.dart';
@@ -19,6 +20,7 @@ class HourlyWeather {
 }
 
 class WeatherInfo {
+  final String locationName;
   final double temperatureC;
   final double apparentTemperatureC;
   final int humidityPercent;
@@ -30,6 +32,7 @@ class WeatherInfo {
   final DateTime fetchedAt;
 
   const WeatherInfo({
+    required this.locationName,
     required this.temperatureC,
     required this.apparentTemperatureC,
     required this.humidityPercent,
@@ -95,7 +98,7 @@ String weatherCodeLabel(int code) {
   };
 }
 
-/// Cuaca Padang dari Open-Meteo (gratis, tanpa API key).
+/// Cuaca berbasis lokasi GPS saat ini dari Open-Meteo (gratis, tanpa API key).
 ///
 /// Fitur ini membutuhkan internet. Perekaman GPS, peta offline, rekor,
 /// dan statistik tetap berjalan offline.
@@ -107,16 +110,43 @@ class WeatherService {
   static const double padangLat = -0.9492;
   static const double padangLng = 100.3543;
 
-  Future<WeatherInfo> fetchPadang() async {
+  Future<WeatherInfo> fetchCurrentLocationWeather() async {
+    final pos = await _resolvePosition();
+    if (pos == null) {
+      return fetchForLocation(
+        lat: padangLat,
+        lng: padangLng,
+        locationName: 'Padang',
+      );
+    }
+    final cityName = await _reverseGeocodeCity(pos.latitude, pos.longitude);
+    return fetchForLocation(
+      lat: pos.latitude,
+      lng: pos.longitude,
+      locationName: cityName ?? 'Lokasi Saat Ini',
+    );
+  }
+
+  Future<WeatherInfo> fetchPadang() => fetchForLocation(
+        lat: padangLat,
+        lng: padangLng,
+        locationName: 'Padang',
+      );
+
+  Future<WeatherInfo> fetchForLocation({
+    required double lat,
+    required double lng,
+    String locationName = 'Lokasi Saat Ini',
+  }) async {
     final uri = Uri.https('api.open-meteo.com', '/v1/forecast', {
-      'latitude': '$padangLat',
-      'longitude': '$padangLng',
+      'latitude': '$lat',
+      'longitude': '$lng',
       'current':
           'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m',
       'hourly':
           'temperature_2m,precipitation_probability,weather_code,uv_index',
       'forecast_days': '2',
-      'timezone': 'Asia/Jakarta',
+      'timezone': 'auto',
     });
 
     final response = await _client.get(uri).timeout(
@@ -156,6 +186,7 @@ class WeatherService {
     }
 
     return WeatherInfo(
+      locationName: locationName,
       temperatureC: _asDouble(current['temperature_2m']),
       apparentTemperatureC: _asDouble(current['apparent_temperature']),
       humidityPercent: _asDouble(current['relative_humidity_2m']).round(),
@@ -177,5 +208,79 @@ class WeatherService {
   double _asDouble(Object? value) {
     if (value is num) return value.toDouble();
     return double.tryParse('$value') ?? 0;
+  }
+
+  Future<Position?> _resolvePosition() async {
+    try {
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) return await Geolocator.getLastKnownPosition();
+
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        return await Geolocator.getLastKnownPosition();
+      }
+
+      try {
+        return await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 8),
+          ),
+        );
+      } catch (_) {
+        return await Geolocator.getLastKnownPosition();
+      }
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> _reverseGeocodeCity(double lat, double lng) async {
+    try {
+      final uri = Uri.https('nominatim.openstreetmap.org', '/reverse', {
+        'format': 'jsonv2',
+        'lat': '$lat',
+        'lon': '$lng',
+        'accept-language': 'id',
+      });
+      final response = await _client.get(
+        uri,
+        headers: const {'User-Agent': 'com.kayuh.app'},
+      ).timeout(const Duration(seconds: 5));
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic>) return null;
+      final address = data['address'];
+      if (address is Map<String, dynamic>) {
+        for (final key in const [
+          'city',
+          'town',
+          'municipality',
+          'county',
+          'village',
+          'suburb',
+          'state_district',
+          'state',
+        ]) {
+          final value = address[key]?.toString().trim();
+          if (value != null && value.isNotEmpty) {
+            return value
+                .replaceFirst(
+                  RegExp(r'^(Kota|Kabupaten)\s+', caseSensitive: false),
+                  '',
+                )
+                .trim();
+          }
+        }
+      }
+      final name = data['name']?.toString().trim();
+      return (name != null && name.isNotEmpty) ? name : null;
+    } catch (_) {
+      return null;
+    }
   }
 }

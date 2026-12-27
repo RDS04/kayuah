@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
@@ -19,10 +20,11 @@ class DatabaseHelper {
     final dir = await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'kayuh.db'),
-      version: 3,
+      version: 4,
       onCreate: (db, version) async {
         await _createActivitiesTable(db);
         await _createMetaTable(db);
+        await _createMapTilesTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         // Migrasi aman dari versi lama: tambah kolom baru tanpa menghapus
@@ -47,6 +49,9 @@ class DatabaseHelper {
             'userId',
             'INTEGER NOT NULL DEFAULT 0',
           );
+        }
+        if (oldVersion < 4) {
+          await _createMapTilesTable(db);
         }
       },
     );
@@ -80,6 +85,23 @@ class DatabaseHelper {
         value TEXT NOT NULL
       )
     ''');
+  }
+
+  Future<void> _createMapTilesTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS map_tiles (
+        z INTEGER NOT NULL,
+        x INTEGER NOT NULL,
+        y INTEGER NOT NULL,
+        area_id TEXT NOT NULL DEFAULT 'auto',
+        bytes BLOB NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (z, x, y)
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_map_tiles_area ON map_tiles(area_id)',
+    );
   }
 
   Future<void> _addColumnIfMissing(
@@ -128,5 +150,64 @@ class DatabaseHelper {
   Future<void> deleteActivity(int id) async {
     final db = await database;
     await db.delete('activities', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> saveMapTile({
+    required int z,
+    required int x,
+    required int y,
+    required Uint8List bytes,
+    String areaId = 'auto',
+  }) async {
+    if (kIsWeb) return;
+    final db = await database;
+    await db.insert(
+      'map_tiles',
+      {
+        'z': z,
+        'x': x,
+        'y': y,
+        'area_id': areaId,
+        'bytes': bytes,
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<Uint8List?> getMapTile(int z, int x, int y) async {
+    if (kIsWeb) return null;
+    final db = await database;
+    final rows = await db.query(
+      'map_tiles',
+      columns: ['bytes'],
+      where: 'z = ? AND x = ? AND y = ?',
+      whereArgs: [z, x, y],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    final raw = rows.first['bytes'];
+    if (raw is Uint8List) return raw;
+    if (raw is List<int>) return Uint8List.fromList(raw);
+    return null;
+  }
+
+  Future<bool> hasTilesForArea(String areaId) async {
+    if (kIsWeb) return false;
+    final db = await database;
+    final rows = await db.query(
+      'map_tiles',
+      columns: ['z'],
+      where: 'area_id = ?',
+      whereArgs: [areaId],
+      limit: 1,
+    );
+    return rows.isNotEmpty;
+  }
+
+  Future<void> deleteMapTilesForArea(String areaId) async {
+    if (kIsWeb) return;
+    final db = await database;
+    await db.delete('map_tiles', where: 'area_id = ?', whereArgs: [areaId]);
   }
 }

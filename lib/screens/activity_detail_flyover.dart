@@ -220,17 +220,20 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
                       urlTemplate:
                           'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
                       userAgentPackageName: 'com.kayuh.kayuh',
+                      tileProvider: KayuhOfflineTileProvider.instance,
                     ),
                     TileLayer(
                       urlTemplate:
                           'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
                       userAgentPackageName: 'com.kayuh.kayuh',
+                      tileProvider: KayuhOfflineTileProvider.instance,
                     ),
                   ] else
                     TileLayer(
                       urlTemplate:
                           'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                       userAgentPackageName: 'com.kayuh.kayuh',
+                      tileProvider: KayuhOfflineTileProvider.instance,
                     ),
                   if (route.length > 1)
                     AnimatedBuilder(

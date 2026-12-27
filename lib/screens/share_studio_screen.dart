@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models/activity.dart';
 import '../models/activity_mode.dart';
+import '../services/offline_tile_provider.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';

@@ -29,21 +29,23 @@ extension _HomeSecondaryCards on HomeScreenState {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'PADANG · CUACA SAAT INI',
-                      style: TextStyle(
+                      '${(weather?.locationName ?? 'LOKASI SAAT INI').toUpperCase()} · CUACA SAAT INI',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.2,
                       ),
                     ),
-                    SizedBox(height: 2),
-                    Text(
+                    const SizedBox(height: 2),
+                    const Text(
                       'Prakiraan sebelum berangkat',
                       style: TextStyle(
                         color: Colors.white,

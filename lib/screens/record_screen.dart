@@ -10,6 +10,7 @@ import '../models/activity_mode.dart';
 import '../services/auth_service.dart';
 import '../services/compass_service.dart';
 import '../services/database_helper.dart';
+import '../services/offline_tile_provider.dart';
 import '../services/recording_controller.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';

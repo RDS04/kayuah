@@ -239,6 +239,7 @@ extension _HomeFeedCards on HomeScreenState {
                           urlTemplate:
                               'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                           userAgentPackageName: 'com.kayuh.kayuh',
+                          tileProvider: KayuhOfflineTileProvider.instance,
                         ),
                         PolylineLayer(
                           polylines: [
