@@ -258,19 +258,6 @@ class _RecordScreenState extends State<RecordScreen>
     };
   }
 
-  String get _guidanceSubtitle {
-    final pos = _controller.currentPosition;
-    final accuracy = _controller.gpsAccuracyMeters;
-    final posText = pos == null
-        ? 'Menunggu sinyal GPS'
-        : 'Posisi: ${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}';
-    final accuracyText =
-        accuracy == null ? '' : ' · ±${accuracy.toStringAsFixed(0)} m';
-    final heading = _activeHeading;
-    final headingText = ' · arah ${_compassLabel(heading)}';
-    return '$posText$accuracyText$headingText · ${_controller.mode.label}';
-  }
-
   String _compassLabel(double degrees) {
     const labels = [
       'utara',

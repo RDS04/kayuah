@@ -10,6 +10,7 @@ import '../models/activity_mode.dart';
 import '../services/app_update_service.dart';
 import '../services/database_helper.dart';
 import '../services/settings_service.dart';
+import '../services/social_service.dart';
 import '../services/weather_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
@@ -17,12 +18,15 @@ import '../widgets/kayuh_widgets.dart';
 import '../widgets/target_weight_sheet.dart';
 import 'activity_detail_screen.dart';
 import 'kayuh_device_screen.dart';
+import 'messages_screen.dart';
 import 'share_studio_screen.dart';
+import 'user_profile_screen.dart';
 
 part 'home_stats_cards.dart';
 part 'home_secondary_cards.dart';
 part 'home_feed_cards.dart';
 part 'home_update_banner.dart';
+part 'home_social_strip.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback onStartRecording;
@@ -67,6 +71,7 @@ class HomeScreenState extends State<HomeScreen>
     );
     reload();
     _loadWeather();
+    unawaited(SocialService.instance.load());
     unawaited(AppUpdateService.instance.checkForUpdate(silent: true));
   }
 
@@ -204,6 +209,22 @@ class HomeScreenState extends State<HomeScreen>
         ),
         actions: [
           Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: KayuhMessageButton(
+              hasUnread: _activities.isNotEmpty,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => MessagesScreen(
+                      activities: _activities,
+                      userName: widget.settings.userName,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          Padding(
             padding: const EdgeInsets.only(right: 4),
             child: KayuhDeviceButton(
               connected: _perangkatTerhubung,
@@ -247,6 +268,9 @@ class HomeScreenState extends State<HomeScreen>
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: _weatherCard(),
                   ),
+                  const SizedBox(height: 14),
+                  _friendsCarousel(),
+                  _followedFeedSection(),
                   const SizedBox(height: 14),
                   Container(
                     height: 8,

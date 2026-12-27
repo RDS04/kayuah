@@ -1,4 +1,158 @@
-﻿part of 'record_screen.dart';
+part of 'record_screen.dart';
+
+extension _RecordTopHud on _RecordScreenState {
+  Widget _buildTopGuidanceCard(RecordingController c) {
+    final isRec = c.state == RecordingState.recording;
+    final isPaused = c.state == RecordingState.paused || c.isAutoPaused;
+    final accent = isRec
+        ? AppColors.signOrangeSoft
+        : (isPaused ? const Color(0xFFF5B041) : const Color(0xFF39C16C));
+    final pos = c.currentPosition;
+    final acc = c.gpsAccuracyMeters;
+    final headingDeg = (_activeHeading % 360).round();
+    final dirLabel = _compassLabel(_activeHeading);
+    final dirCapitalized = dirLabel.isEmpty
+        ? ''
+        : '${dirLabel[0].toUpperCase()}${dirLabel.substring(1)}';
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            const Color(0xFF141816).withValues(alpha: 0.94),
+            const Color(0xFF1C231F).withValues(alpha: 0.92),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: accent.withValues(alpha: isRec ? 0.42 : 0.24),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.28),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: accent.withValues(alpha: 0.35)),
+            ),
+            child: Icon(
+              c.isAutoPaused ? Icons.traffic_outlined : _iconForMode(c.mode),
+              color: accent,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _guidanceTitle.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ),
+                    if (acc != null) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '±${acc.toStringAsFixed(0)}m',
+                          style: TextStyle(
+                            color: acc <= 20
+                                ? const Color(0xFF4BE084)
+                                : Colors.white70,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.explore_outlined,
+                      size: 13,
+                      color: Colors.white.withValues(alpha: 0.65),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '$dirCapitalized · $headingDeg°',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        pos == null
+                            ? 'Menunggu GPS…'
+                            : '${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.62),
+                          fontSize: 11,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _MapCircleButton extends StatelessWidget {
   final Widget child;

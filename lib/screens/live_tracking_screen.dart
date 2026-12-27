@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:battery_plus/battery_plus.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -68,15 +69,77 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     return 'KAYUAH-$number';
   }
 
+  Future<LatLng?> _resolveCurrentLatLng() async {
+    final activePos = widget.controller?.currentPosition;
+    if (activePos != null) {
+      return LatLng(activePos.latitude, activePos.longitude);
+    }
+    try {
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        return null;
+      }
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 6),
+        ),
+      );
+      return LatLng(pos.latitude, pos.longitude);
+    } catch (_) {
+      try {
+        final last = await Geolocator.getLastKnownPosition();
+        if (last != null) return LatLng(last.latitude, last.longitude);
+      } catch (_) {}
+      return null;
+    }
+  }
+
+  String _accountLabel() {
+    final name = _settings.userName.trim();
+    final email = _settings.userEmail.trim();
+    if (name.isNotEmpty && email.isNotEmpty) return '$name ($email)';
+    if (name.isNotEmpty) return name;
+    if (email.isNotEmpty) return email;
+    return 'Pengguna KAYUAH';
+  }
+
+  Future<String> _buildShareMessage(String code) async {
+    final pos = await _resolveCurrentLatLng();
+    final akun = _accountLabel();
+    final bat = _batteryLevel != null ? '$_batteryLevel%' : '-';
+    final durasi = '${_settings.liveDurationHours} jam';
+    if (pos == null) {
+      return 'Live Tracking Keselamatan KAYUAH\n'
+          'Akun: $akun\n'
+          'Penerima: ${_settings.liveRecipient}\n'
+          'Kode: $code (Durasi $durasi · Baterai $bat)\n'
+          'Lokasi GPS belum terkunci saat dibagikan, pastikan GPS aktif.';
+    }
+    final latStr = pos.latitude.toStringAsFixed(6);
+    final lngStr = pos.longitude.toStringAsFixed(6);
+    final mapLink = 'https://maps.google.com/?q=$latStr,$lngStr';
+    return 'Live Tracking Keselamatan KAYUAH\n'
+        'Dari akun: $akun\n'
+        'Untuk: ${_settings.liveRecipient} · Kode: $code\n'
+        'Durasi: $durasi · Baterai: $bat\n'
+        'Buka lokasi terkini:\n$mapLink';
+  }
+
   Future<void> _copyCode() async {
     final code = _settings.liveCode.isEmpty ? _generateCode() : _settings.liveCode;
     if (_settings.liveCode.isEmpty) {
       _update(_settings.copyWith(liveCode: code));
     }
-    await Clipboard.setData(ClipboardData(text: code));
+    final message = await _buildShareMessage(code);
+    await Clipboard.setData(ClipboardData(text: message));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Kode $code disalin.')),
+      SnackBar(content: Text('Tautan lokasi & kode $code disalin.')),
     );
   }
 
@@ -85,10 +148,10 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     if (_settings.liveCode.isEmpty) {
       _update(_settings.copyWith(liveCode: code));
     }
+    final message = await _buildShareMessage(code);
     await Share.share(
-      'Halo, aku sedang beraktivitas dengan Kayuh. Kode live tracking keselamatanku: $code. '
-      'Catatan: tautan posisi langsung aktif setelah layanan relay Kayuh tersedia.',
-      subject: 'Live tracking keselamatan Kayuh',
+      message,
+      subject: 'Live Tracking KAYUAH · ${_accountLabel()}',
     );
   }
 
@@ -158,7 +221,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                               ),
                             ),
                             Text(
-                              '${_settings.liveRecipient} Â· ${_settings.liveDurationHours} jam Â· $_remainingLabel',
+                              '${_settings.liveRecipient} · ${_settings.liveDurationHours} jam · $_remainingLabel',
                               style: TextStyle(color: scheme.onSurfaceVariant),
                             ),
                           ],
