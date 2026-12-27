@@ -87,7 +87,7 @@ extension _DeviceProfileSections on DeviceProfileScreenState {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                 children: [
                   const Text(
-                    'Orang yang sama-sama kalian ikuti',
+                    'Pengguna Kayuah Lainnya',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -95,58 +95,87 @@ extension _DeviceProfileSections on DeviceProfileScreenState {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Data contoh pratinjau.',
+                    widget.settings.userId > 0
+                        ? 'Ikuti akun lain untuk terhubung di komunitas Kayuah.'
+                        : 'Masuk dengan akun untuk mengikuti pengguna lain.',
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 8),
-                  for (final person in _mutualPeople) ...[
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: CircleAvatar(
-                        backgroundColor: AppColors.asphalt,
-                        foregroundColor: Colors.white,
-                        child: Text(
-                          person.initials,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
+                  if (_otherUsers.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Text(
+                        'Belum ada akun lain yang tersedia.',
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    )
+                  else
+                    for (final person in _otherUsers) ...[
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: CircleAvatar(
+                          backgroundColor: AppColors.asphalt,
+                          foregroundColor: Colors.white,
+                          child: Text(
+                            person.initials,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        title: Text(
+                          person.name,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(person.subtitle),
+                        trailing: OutlinedButton(
+                          onPressed: widget.settings.userId <= 0
+                              ? null
+                              : () async {
+                                  final res =
+                                      await const AuthService().toggleFollowUser(
+                                    baseUrl: widget.settings.apiBaseUrl,
+                                    followerId: widget.settings.userId,
+                                    followingId: person.userId,
+                                  );
+                                  if (res == null || !mounted) return;
+                                  final isNowFollowing =
+                                      res['isFollowing'] == true;
+                                  final newFollowingCount =
+                                      (res['followingCount'] as num?)?.toInt();
+                                  setSheetState(() {
+                                    person.following = isNowFollowing;
+                                  });
+                                  _updateState(() {
+                                    if (newFollowingCount != null) {
+                                      _following = newFollowingCount;
+                                    }
+                                  });
+                                },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.signOrange,
+                            side: const BorderSide(
+                              color: AppColors.signOrange,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                          ),
+                          child: Text(
+                            person.following ? 'Mengikuti' : 'Ikuti',
                           ),
                         ),
                       ),
-                      title: Text(
-                        person.name,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      Divider(
+                        height: 1,
+                        color: scheme.outlineVariant,
                       ),
-                      subtitle: Text(person.city),
-                      trailing: OutlinedButton(
-                        onPressed: () {
-                          setSheetState(
-                            () => person.following = !person.following,
-                          );
-                        },
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.signOrange,
-                          side: const BorderSide(
-                            color: AppColors.signOrange,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                        ),
-                        child: Text(
-                          person.following ? 'Mengikuti' : 'Ikuti',
-                        ),
-                      ),
-                    ),
-                    Divider(
-                      height: 1,
-                      color: scheme.outlineVariant,
-                    ),
-                  ],
+                    ],
                 ],
               ),
             );
@@ -259,8 +288,7 @@ extension _DeviceProfileSections on DeviceProfileScreenState {
               const SizedBox(height: 10),
               Text(
                 'Merekam rute sepeda, lari, dan jalan di Padang dengan '
-                'Kayuh — offline-first, tersinkron ke rekap admin.\n'
-                'Foto dan angka pengikut masih data contoh pratinjau.',
+                'Kayuh — offline-first, tersinkron ke rekap admin.',
                 style: TextStyle(
                   color: scheme.onSurface,
                   fontSize: 14,
@@ -272,18 +300,13 @@ extension _DeviceProfileSections on DeviceProfileScreenState {
                 children: [
                   _followStat(
                     'Mengikuti',
-                    formatNumber(DeviceProfileScreenState._following),
+                    formatNumber(_following),
                   ),
                   const SizedBox(width: 28),
                   _followStat('Pengikut', formatNumber(_followers)),
                   const Spacer(),
                   OutlinedButton(
-                    onPressed: () {
-                      _updateState(() {
-                        _followingProfile = !_followingProfile;
-                        _followers += _followingProfile ? 1 : -1;
-                      });
-                    },
+                    onPressed: _openMutualPeople,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.signOrange,
                       side: const BorderSide(color: AppColors.signOrange),
@@ -295,20 +318,11 @@ extension _DeviceProfileSections on DeviceProfileScreenState {
                         vertical: 10,
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _followingProfile ? 'Mengikuti' : 'Ikuti',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        if (_followingProfile) ...[
-                          const SizedBox(width: 4),
-                          const Icon(Icons.keyboard_arrow_down, size: 18),
-                        ],
-                      ],
+                    child: const Text(
+                      'Ikuti Akun',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ],
@@ -329,7 +343,7 @@ extension _DeviceProfileSections on DeviceProfileScreenState {
                   backgroundColor: AppColors.asphalt,
                   foregroundColor: Colors.white,
                   child: Text(
-                    _mutualPeople.first.initials,
+                    _otherUsers.isNotEmpty ? _otherUsers.first.initials : 'K',
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
@@ -339,7 +353,9 @@ extension _DeviceProfileSections on DeviceProfileScreenState {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Orang yang sama-sama kalian ikuti',
+                    _otherUsers.isNotEmpty
+                        ? 'Temukan akun Kayuah lainnya (${_otherUsers.length})'
+                        : 'Temukan akun Kayuah lainnya',
                     style: TextStyle(
                       color: scheme.onSurfaceVariant,
                       fontSize: 14,

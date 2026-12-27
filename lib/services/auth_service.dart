@@ -297,4 +297,54 @@ class AuthService {
       await http.delete(uri).timeout(const Duration(seconds: 8));
     } catch (_) {}
   }
+
+  /// Ambil jumlah Mengikuti/Pengikut dan daftar akun lain dari MySQL (`kayuah.user_follows`).
+  Future<Map<String, dynamic>?> fetchFollowProfile({
+    required String baseUrl,
+    required int userId,
+  }) async {
+    if (userId <= 0) return null;
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$cleanBase/api/profile/follows?userId=$userId');
+    try {
+      final response = await http.get(uri).timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (data['ok'] != true) return null;
+      return data;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Ikuti / batal ikuti akun lain di MySQL (`kayuah.user_follows`).
+  Future<Map<String, dynamic>?> toggleFollowUser({
+    required String baseUrl,
+    required int followerId,
+    required int followingId,
+  }) async {
+    if (followerId <= 0 || followingId <= 0 || followerId == followingId) {
+      return null;
+    }
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$cleanBase/api/profile/follow');
+    try {
+      final response = await http
+          .post(
+            uri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'followerId': followerId,
+              'followingId': followingId,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (data['ok'] != true) return null;
+      return data;
+    } catch (_) {
+      return null;
+    }
+  }
 }

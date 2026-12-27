@@ -9,16 +9,25 @@ class _WeekStat {
   const _WeekStat(this.distanceKm, this.minutes, this.elevationMeters);
 }
 
-/// Orang contoh untuk daftar "sama-sama kalian ikuti".
+/// Akun pengguna lain dari database MySQL `kayuah`.
 class _Person {
+  final int userId;
   final String name;
-  final String city;
+  final String subtitle;
+  final int activitiesCount;
   bool following;
 
-  _Person(this.name, this.city, {this.following = false});
+  _Person(
+    this.userId,
+    this.name,
+    this.subtitle, {
+    this.activitiesCount = 0,
+    this.following = false,
+  });
 
   String get initials {
     final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) return 'K';
     if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
     return (parts[0].substring(0, 1) + parts[1].substring(0, 1))
         .toUpperCase();

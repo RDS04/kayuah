@@ -140,7 +140,7 @@ async function initDatabase() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS offline_maps (
       id INT AUTO_INCREMENT PRIMARY KEY,
-      user_id INT NOT NULL,
+      user_id BIGINT UNSIGNED NOT NULL,
       area_id VARCHAR(120) NOT NULL,
       name VARCHAR(180) NOT NULL,
       detail VARCHAR(255) NOT NULL,
@@ -150,6 +150,21 @@ async function initDatabase() {
       UNIQUE KEY uq_offline_user_area (user_id, area_id),
       CONSTRAINT fk_offline_maps_user
         FOREIGN KEY (user_id) REFERENCES users(id)
+        ON DELETE CASCADE
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_follows (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      follower_id BIGINT UNSIGNED NOT NULL,
+      following_id BIGINT UNSIGNED NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_user_follow (follower_id, following_id),
+      CONSTRAINT fk_follow_follower
+        FOREIGN KEY (follower_id) REFERENCES users(id)
+        ON DELETE CASCADE,
+      CONSTRAINT fk_follow_following
+        FOREIGN KEY (following_id) REFERENCES users(id)
         ON DELETE CASCADE
     )
   `);
@@ -447,6 +462,99 @@ const server = http.createServer(async (req, res) => {
         [userId, areaId]
       );
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (req.method === 'GET' && parsedUrl.pathname === '/api/profile/follows') {
+      const userId = Number(parsedUrl.searchParams.get('userId') || 0);
+      if (!userId) {
+        return sendJson(res, 200, {
+          ok: true,
+          followingCount: 0,
+          followersCount: 0,
+          users: [],
+        });
+      }
+
+      const [[{ cnt: followingCount }]] = await pool.query(
+        'SELECT COUNT(*) AS cnt FROM user_follows WHERE follower_id = ?',
+        [userId]
+      );
+      const [[{ cnt: followersCount }]] = await pool.query(
+        'SELECT COUNT(*) AS cnt FROM user_follows WHERE following_id = ?',
+        [userId]
+      );
+      const [otherUsers] = await pool.query(
+        `SELECT u.id, u.name, u.email,
+                (SELECT COUNT(*) FROM user_follows uf1 WHERE uf1.following_id = u.id) AS followers_count,
+                (SELECT COUNT(*) FROM user_follows uf2 WHERE uf2.follower_id = u.id) AS following_count,
+                (SELECT COUNT(*) FROM activities a WHERE a.user_id = u.id) AS activities_count,
+                EXISTS(SELECT 1 FROM user_follows uf3 WHERE uf3.follower_id = ? AND uf3.following_id = u.id) AS is_following
+         FROM users u
+         WHERE u.id != ?
+         ORDER BY activities_count DESC, u.id DESC
+         LIMIT 50`,
+        [userId, userId]
+      );
+
+      return sendJson(res, 200, {
+        ok: true,
+        followingCount: Number(followingCount || 0),
+        followersCount: Number(followersCount || 0),
+        users: otherUsers.map((u) => ({
+          id: Number(u.id),
+          name: u.name,
+          email: u.email,
+          followersCount: Number(u.followers_count || 0),
+          followingCount: Number(u.following_count || 0),
+          activitiesCount: Number(u.activities_count || 0),
+          isFollowing: Boolean(u.is_following),
+        })),
+      });
+    }
+
+    if (req.method === 'POST' && parsedUrl.pathname === '/api/profile/follow') {
+      const body = await readJsonBody(req);
+      const followerId = Number(body.followerId || 0);
+      const followingId = Number(body.followingId || 0);
+      if (!followerId || !followingId || followerId === followingId) {
+        return sendJson(res, 400, {
+          ok: false,
+          message: 'followerId dan followingId tidak valid.',
+        });
+      }
+
+      const [existing] = await pool.query(
+        'SELECT id FROM user_follows WHERE follower_id = ? AND following_id = ? LIMIT 1',
+        [followerId, followingId]
+      );
+
+      let isFollowing = false;
+      if (existing.length > 0) {
+        await pool.query('DELETE FROM user_follows WHERE id = ?', [existing[0].id]);
+        isFollowing = false;
+      } else {
+        await pool.query(
+          'INSERT INTO user_follows (follower_id, following_id) VALUES (?, ?)',
+          [followerId, followingId]
+        );
+        isFollowing = true;
+      }
+
+      const [[{ cnt: followingCount }]] = await pool.query(
+        'SELECT COUNT(*) AS cnt FROM user_follows WHERE follower_id = ?',
+        [followerId]
+      );
+      const [[{ cnt: followersCount }]] = await pool.query(
+        'SELECT COUNT(*) AS cnt FROM user_follows WHERE following_id = ?',
+        [followingId]
+      );
+
+      return sendJson(res, 200, {
+        ok: true,
+        isFollowing,
+        followingCount: Number(followingCount || 0),
+        followersCount: Number(followersCount || 0),
+      });
     }
 
     return sendJson(res, 404, { ok: false, message: 'Endpoint tidak ditemukan' });

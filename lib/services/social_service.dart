@@ -40,7 +40,7 @@ class SocialService extends ChangeNotifier {
 
   static const _prefsKey = 'kayuah_following_ids_v1';
 
-  final Set<String> _followingIds = {'rani', 'sari'};
+  final Set<String> _followingIds = {};
   bool _loaded = false;
 
   List<SocialUser> get users => _communityUsers;

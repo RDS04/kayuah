@@ -46,3 +46,17 @@ CREATE TABLE IF NOT EXISTS offline_maps (
     FOREIGN KEY (user_id) REFERENCES users(id)
     ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS user_follows (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  follower_id INT NOT NULL,
+  following_id INT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_user_follow (follower_id, following_id),
+  CONSTRAINT fk_follow_follower
+    FOREIGN KEY (follower_id) REFERENCES users(id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_follow_following
+    FOREIGN KEY (following_id) REFERENCES users(id)
+    ON DELETE CASCADE
+);

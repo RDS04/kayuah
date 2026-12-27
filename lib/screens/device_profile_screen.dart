@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/activity.dart';
 import '../models/activity_mode.dart';
 import '../services/app_update_service.dart';
+import '../services/auth_service.dart';
 import '../services/database_helper.dart';
 import '../services/settings_service.dart';
 import '../services/voice_guide_service.dart';
@@ -57,19 +58,12 @@ class DeviceProfileScreenState extends State<DeviceProfileScreen> {
   int? _selectedMonth;
   int? _selectedYear;
 
-  // --- State lokal profil contoh (belum tersimpan ke server) ---
-  bool _followingProfile = true;
-  int _followers = 2670;
-  static const int _following = 338;
+  // --- State pengikut & mengikuti dari database MySQL (kayuah.user_follows) ---
+  int _followers = 0;
+  int _following = 0;
   ActivityMode _profileMode = ActivityMode.sepeda;
   int _selectedWeek = 11;
-  final List<_Person> _mutualPeople = [
-    _Person('Rani Amelia', 'Padang', following: true),
-    _Person('Dimas Pratama', 'Bukittinggi'),
-    _Person('Sari Wulandari', 'Padang Panjang', following: true),
-    _Person('Fajar Ramadhan', 'Solok'),
-    _Person('Intan Permata', 'Pariaman'),
-  ];
+  List<_Person> _otherUsers = [];
 
   BluetoothAdapterState _adapterState = BluetoothAdapterState.unknown;
   List<ScanResult> _results = [];
@@ -113,6 +107,43 @@ class DeviceProfileScreenState extends State<DeviceProfileScreen> {
     setState(() {
       _activities = data;
       _loadingActivities = false;
+    });
+    await _loadFollowData();
+  }
+
+  Future<void> _loadFollowData() async {
+    if (widget.settings.userId <= 0) {
+      if (!mounted) return;
+      setState(() {
+        _followers = 0;
+        _following = 0;
+        _otherUsers = [];
+      });
+      return;
+    }
+
+    final res = await const AuthService().fetchFollowProfile(
+      baseUrl: widget.settings.apiBaseUrl,
+      userId: widget.settings.userId,
+    );
+    if (!mounted || res == null) return;
+
+    final rawUsers = (res['users'] as List?) ?? const [];
+    setState(() {
+      _following = (res['followingCount'] as num?)?.toInt() ?? 0;
+      _followers = (res['followersCount'] as num?)?.toInt() ?? 0;
+      _otherUsers = rawUsers.map((raw) {
+        final m = Map<String, dynamic>.from(raw as Map);
+        final actCount = (m['activitiesCount'] as num?)?.toInt() ?? 0;
+        final folCount = (m['followersCount'] as num?)?.toInt() ?? 0;
+        return _Person(
+          (m['id'] as num?)?.toInt() ?? 0,
+          (m['name'] as String?) ?? 'Pengguna',
+          '$actCount aktivitas · $folCount pengikut',
+          activitiesCount: actCount,
+          following: m['isFollowing'] == true,
+        );
+      }).toList();
     });
   }
 
