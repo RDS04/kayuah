@@ -1,4 +1,4 @@
-// Animasi pencapaian target kalori harian KAYUAH — versi EKSTREM.
+// Animasi pencapaian target kalori harian KAYUAH — versi EKSTREM & GACOR.
 //
 // Cara pakai dari Beranda, saat kalori hari ini mencapai target:
 //
@@ -7,20 +7,12 @@
 //     kalori: kaloriHariIni,
 //     target: targetKalori,
 //   );
-//
-// Untuk tombol contoh / putar ulang, panggil fungsi yang sama.
-//
-// Catatan:
-// - Tanpa package tambahan: hanya AnimationController + CustomPainter.
-// - Panggil hanya sekali per hari dari sisi Beranda (simpan tanggal
-//   terakhir animasi ditampilkan di shared_preferences).
-// - Menghormati pengaturan kurangi gerak (disableAnimations):
-//   bila aktif, yang tampil hanya banner sederhana tanpa perayaan.
 
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+part 'animasi_target_assets.dart';
 part 'animasi_target_painters.dart';
 
 class KayuahAnimasiTarget {
@@ -58,58 +50,8 @@ class KayuahAnimasiTarget {
   }
 }
 
-/// Banner sederhana untuk mode kurangi gerak.
-class _BannerSederhana extends StatelessWidget {
-  const _BannerSederhana({required this.kalori, required this.target});
-
-  final int kalori;
-  final int target;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: KayuahAnimasiTarget.aspal.withValues(alpha: 0.92),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.emoji_events, color: KayuahAnimasiTarget.kuning, size: 56),
-              const SizedBox(height: 16),
-              const Text(
-                'Target kalori hari ini tercapai',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              Text('$kalori dari $target kkal', style: const TextStyle(color: Colors.white70, fontSize: 16)),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: FilledButton.styleFrom(
-                  backgroundColor: KayuahAnimasiTarget.oranye,
-                  foregroundColor: Colors.white,
-                  shape: const StadiumBorder(
-                    side: BorderSide(color: KayuahAnimasiTarget.kuning, width: 2),
-                  ),
-                ),
-                child: const Text('Mantap!'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Overlay perayaan ekstrem: konfeti, kembang api, sinar berputar,
-/// gelombang cincin, lencana belah ketupat menghentak, piala & medali,
-/// teks huruf demi huruf, dan angka kalori menghitung naik.
 class _PerayaanEkstrem extends StatefulWidget {
   const _PerayaanEkstrem({required this.kalori, required this.target});
-
   final int kalori;
   final int target;
 
@@ -137,8 +79,6 @@ class _PerayaanEkstremState extends State<_PerayaanEkstrem>
   void initState() {
     super.initState();
     final acak = math.Random(20261229);
-
-    // Partikel konfeti: ledakan tengah + meriam kiri/kanan + hujan atas (200 partikel agar mulus 60fps).
     _partikel = List.generate(200, (i) {
       final jenis = i % 4;
       late final Offset asal;
@@ -146,7 +86,7 @@ class _PerayaanEkstremState extends State<_PerayaanEkstrem>
       if (jenis == 0) {
         final sudut = acak.nextDouble() * math.pi * 2;
         final laju = 0.25 + acak.nextDouble() * 0.55;
-        asal = const Offset(0.5, 0.38);
+        asal = const Offset(0.5, 0.36);
         kecepatan = Offset(math.cos(sudut) * laju, math.sin(sudut) * laju);
       } else if (jenis == 1) {
         asal = const Offset(0.02, 0.98);
@@ -172,7 +112,7 @@ class _PerayaanEkstremState extends State<_PerayaanEkstrem>
 
     _kembangApi = List.generate(7, (i) {
       return _KembangApi(
-        pusat: Offset(0.15 + acak.nextDouble() * 0.7, 0.12 + acak.nextDouble() * 0.45),
+        pusat: Offset(0.15 + acak.nextDouble() * 0.7, 0.10 + acak.nextDouble() * 0.45),
         warna: _warna[acak.nextInt(_warna.length - 1)],
         mulai: 0.08 + i * 0.11,
         biji: acak.nextInt(1 << 30),
@@ -180,8 +120,8 @@ class _PerayaanEkstremState extends State<_PerayaanEkstrem>
     });
 
     _utama = AnimationController(vsync: this, duration: const Duration(milliseconds: 4200))..forward();
-    _putar = AnimationController(vsync: this, duration: const Duration(seconds: 14))..repeat();
-    _denyut = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+    _putar = AnimationController(vsync: this, duration: const Duration(seconds: 12))..repeat();
+    _denyut = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat(reverse: true);
   }
 
   @override
@@ -208,8 +148,6 @@ class _PerayaanEkstremState extends State<_PerayaanEkstrem>
         animation: Listenable.merge([_utama, _putar, _denyut]),
         builder: (context, child) {
           final t = _utama.value;
-
-          // Getar layar singkat saat lencana menghentak.
           final getarT = _tahap(t, 0.10, 0.30);
           final getar = getarT == 0 || getarT == 1
               ? Offset.zero
@@ -226,7 +164,16 @@ class _PerayaanEkstremState extends State<_PerayaanEkstrem>
           return Stack(
             fit: StackFit.expand,
             children: [
-              ColoredBox(color: KayuahAnimasiTarget.aspal.withValues(alpha: 0.95)),
+              // Latar radial dramatis dari coklat-oranye gelap ke aspal pekat.
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment(0, -0.25),
+                    radius: 1.15,
+                    colors: [Color(0xFF3E2212), Color(0xFF17191C), Color(0xFF0E1012)],
+                  ),
+                ),
+              ),
               CustomPaint(painter: _PelukisSinar(sudut: _putar.value * math.pi * 2)),
               CustomPaint(painter: _PelukisPartikel(t: t, partikel: _partikel, kembangApi: _kembangApi)),
               Transform.translate(
@@ -239,9 +186,10 @@ class _PerayaanEkstremState extends State<_PerayaanEkstrem>
                         t: t,
                         lencanaScale: math.max(0.0, lencanaT),
                         denyut: _denyut.value,
-                        gelombangT: _tahap(t, 0.14, 0.65),
+                        putar: _putar.value * math.pi * 2,
+                        gelombangT: _tahap(t, 0.14, 0.68),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 16),
                       _TeksMenghentak(t: t),
                       const SizedBox(height: 14),
                       Transform.scale(
@@ -255,24 +203,35 @@ class _PerayaanEkstremState extends State<_PerayaanEkstrem>
                               '$angka',
                               style: const TextStyle(
                                 color: KayuahAnimasiTarget.kuning,
-                                fontSize: 60,
+                                fontSize: 62,
                                 fontWeight: FontWeight.w900,
-                                letterSpacing: -1,
+                                letterSpacing: -1.5,
                                 fontFeatures: [FontFeature.tabularFigures()],
+                                shadows: [Shadow(color: KayuahAnimasiTarget.oranye, blurRadius: 20)],
                               ),
                             ),
                             const SizedBox(width: 8),
-                            const Text('KKAL', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+                            const Text(
+                              'KKAL',
+                              style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1.5),
+                            ),
                           ],
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Text(
-                        'dari target ${widget.target} kkal hari ini · $persen% tercapai',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w600),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: KayuahAnimasiTarget.kuning.withValues(alpha: 0.35)),
+                        ),
+                        child: Text(
+                          'dari target ${widget.target} kkal hari ini · $persen% tercapai',
+                          style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700),
+                        ),
                       ),
-                      const SizedBox(height: 30),
+                      const SizedBox(height: 28),
                       Transform.scale(
                         scale: math.max(0.0, tombolT),
                         child: FilledButton(
@@ -280,11 +239,13 @@ class _PerayaanEkstremState extends State<_PerayaanEkstrem>
                           style: FilledButton.styleFrom(
                             backgroundColor: KayuahAnimasiTarget.oranye,
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 46, vertical: 15),
+                            padding: const EdgeInsets.symmetric(horizontal: 52, vertical: 15),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                               side: const BorderSide(color: KayuahAnimasiTarget.kuning, width: 2.5),
                             ),
+                            elevation: 10,
+                            shadowColor: KayuahAnimasiTarget.oranye,
                             textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic),
                           ),
                           child: const Text('Mantap!'),
@@ -302,39 +263,41 @@ class _PerayaanEkstremState extends State<_PerayaanEkstrem>
   }
 }
 
-/// Piala emas di atas, dua medali di kiri-kanan, dan lencana belah ketupat KAYUAH
-/// lengkap dengan cincin api & gelombang cincin menyebar keluar.
+/// Piala emas berilustrasi, dua medali berpita, cincin api bersegmen berputar,
+/// dan lencana belah ketupat KAYUAH berlapis emas & oranye.
 class _PialaDanLencana extends StatelessWidget {
   const _PialaDanLencana({
     required this.t,
     required this.lencanaScale,
     required this.denyut,
+    required this.putar,
     required this.gelombangT,
   });
 
   final double t;
   final double lencanaScale;
   final double denyut;
+  final double putar;
   final double gelombangT;
 
   @override
   Widget build(BuildContext context) {
     final pialaMasuk = Curves.elasticOut.transform(t <= 0.18 ? 0 : math.min(1, (t - 0.18) / 0.30));
     final melayang = math.sin(denyut * math.pi * 2) * 5;
-    final skalaCincin = 1 + denyut * 0.08;
+    final ayun = math.sin(denyut * math.pi * 2) * 0.08;
 
     return SizedBox(
-      width: 270,
-      height: 245,
+      width: 280,
+      height: 256,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          if (gelombangT > 0 && gelombangT < 1)
+          if (gelombangT > 0 && gelombangT < 1) ...[
             Transform.scale(
-              scale: 0.9 + gelombangT * 0.95,
+              scale: 0.85 + gelombangT * 1.05,
               child: Container(
-                width: 170,
-                height: 170,
+                width: 174,
+                height: 174,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
@@ -344,63 +307,79 @@ class _PialaDanLencana extends StatelessWidget {
                 ),
               ),
             ),
-          Positioned(
-            top: 44,
-            child: Transform.scale(
-              scale: skalaCincin,
+            Transform.scale(
+              scale: 0.70 + gelombangT * 0.85,
               child: Container(
-                width: 176,
-                height: 176,
+                width: 164,
+                height: 164,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: KayuahAnimasiTarget.oranye.withValues(alpha: 0.60 + denyut * 0.40),
-                    width: 5,
+                    color: KayuahAnimasiTarget.oranye.withValues(alpha: (1 - gelombangT) * 0.65),
+                    width: 3,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: KayuahAnimasiTarget.oranye.withValues(alpha: 0.45 + denyut * 0.35),
-                      blurRadius: 34 + denyut * 20,
-                      spreadRadius: 4,
-                    ),
-                  ],
                 ),
               ),
             ),
+          ],
+          Positioned(
+            top: 42,
+            child: CustomPaint(
+              size: const Size(198, 198),
+              painter: _CincinApiPainter(putar: putar, denyut: denyut),
+            ),
           ),
           Positioned(
-            top: 58,
+            top: 62,
             child: Transform.scale(
               scale: lencanaScale,
               child: SizedBox(
-                width: 152,
-                height: 152,
+                width: 156,
+                height: 156,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
                     Transform.rotate(
                       angle: math.pi / 4,
                       child: Container(
-                        width: 118,
-                        height: 118,
+                        width: 122,
+                        height: 122,
                         decoration: BoxDecoration(
-                          color: KayuahAnimasiTarget.oranye,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.white, width: 3.5),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFFF36B36), KayuahAnimasiTarget.oranye, Color(0xFFA9340E)],
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: KayuahAnimasiTarget.kuning, width: 3.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: KayuahAnimasiTarget.oranye.withValues(alpha: 0.65),
+                              blurRadius: 28,
+                              spreadRadius: 2,
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    const Column(
+                    Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.directions_bike, color: Colors.white, size: 42),
-                        SizedBox(height: 2),
-                        Text(
-                          'KAYUAH',
-                          style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 2),
+                        const Icon(Icons.directions_bike, color: Colors.white, size: 40),
+                        const SizedBox(height: 2),
+                        RichText(
+                          text: const TextSpan(
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 2),
+                            children: [
+                              TextSpan(text: 'KA', style: TextStyle(color: Colors.white)),
+                              TextSpan(text: 'Y', style: TextStyle(color: KayuahAnimasiTarget.kuning)),
+                              TextSpan(text: 'UA', style: TextStyle(color: Colors.white)),
+                              TextSpan(text: 'H', style: TextStyle(color: KayuahAnimasiTarget.kuning)),
+                            ],
+                          ),
                         ),
-                        SizedBox(height: 2),
-                        Icon(Icons.check_rounded, color: Colors.white, size: 20),
+                        const SizedBox(height: 2),
+                        const Icon(Icons.check_rounded, color: Colors.white, size: 20),
                       ],
                     ),
                   ],
@@ -408,35 +387,47 @@ class _PialaDanLencana extends StatelessWidget {
               ),
             ),
           ),
+          // Piala emas custom painter di atas lencana.
           Positioned(
             top: 0,
             child: Transform.scale(
               scale: math.max(0.0, pialaMasuk),
               child: Transform.translate(
                 offset: Offset(0, melayang),
-                child: const Icon(Icons.emoji_events, color: KayuahAnimasiTarget.kuning, size: 62),
+                child: CustomPaint(
+                  size: const Size(68, 66),
+                  painter: _TrophyAssetPainter(kilau: denyut),
+                ),
               ),
             ),
           ),
+          // Medali kiri (bintang).
           Positioned(
-            left: 12,
-            top: 95,
+            left: 8,
+            top: 94,
             child: Transform.scale(
               scale: math.max(0.0, pialaMasuk),
-              child: Transform.translate(
-                offset: Offset(0, -melayang),
-                child: const Icon(Icons.military_tech, color: KayuahAnimasiTarget.kuning, size: 46),
+              child: Transform.rotate(
+                angle: ayun,
+                child: const CustomPaint(
+                  size: Size(54, 68),
+                  painter: _MedalAssetPainter(ribbonColor: KayuahAnimasiTarget.biru, isCheck: false),
+                ),
               ),
             ),
           ),
+          // Medali kanan (centang).
           Positioned(
-            right: 12,
-            top: 95,
+            right: 8,
+            top: 94,
             child: Transform.scale(
               scale: math.max(0.0, pialaMasuk),
-              child: Transform.translate(
-                offset: Offset(0, -melayang),
-                child: const Icon(Icons.verified_rounded, color: KayuahAnimasiTarget.kuning, size: 42),
+              child: Transform.rotate(
+                angle: -ayun,
+                child: const CustomPaint(
+                  size: Size(54, 68),
+                  painter: _MedalAssetPainter(ribbonColor: KayuahAnimasiTarget.hijau, isCheck: true),
+                ),
               ),
             ),
           ),
@@ -446,12 +437,9 @@ class _PialaDanLencana extends StatelessWidget {
   }
 }
 
-/// Tulisan TARGET TERCAPAI! yang menghentak huruf demi huruf.
 class _TeksMenghentak extends StatelessWidget {
   const _TeksMenghentak({required this.t});
-
   final double t;
-
   static const List<String> _baris = ['TARGET', 'TERCAPAI!'];
 
   @override

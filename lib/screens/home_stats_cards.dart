@@ -7,12 +7,9 @@ extension _HomeStatsCards on HomeScreenState {
   }) {
     final settings = widget.settings;
     final scheme = Theme.of(context).colorScheme;
-    final isTodaySelected = isSameDay(_selectedDay, DateTime.now());
-    final demoActive = _demoTargetReached && isTodaySelected;
-    final effectiveCalories =
-        demoActive && selectedStat.calories < settings.dailyCalorieTarget
-            ? settings.dailyCalorieTarget.toDouble()
-            : selectedStat.calories;
+    final effectiveCalories = selectedIsFuture ? 0.0 : selectedStat.calories;
+    final avgSpeedKmh =
+        selectedIsFuture ? 0.0 : _recordedAvgSpeedKmh(_selectedDay);
     final targetReached = !selectedIsFuture &&
         settings.dailyCalorieTarget > 0 &&
         effectiveCalories >= settings.dailyCalorieTarget;
@@ -225,14 +222,14 @@ extension _HomeStatsCards on HomeScreenState {
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.accessibility_new,
+                          Icons.speed_rounded,
                           color: Color(0xFF1EC7D8),
                           size: 20,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Jeda aktif ($activeHours jam)',
+                            'Kecepatan ${formatDecimal(avgSpeedKmh)} km/j · Jeda aktif ($activeHours jam)',
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 13.5,
@@ -258,8 +255,6 @@ extension _HomeStatsCards on HomeScreenState {
                 Expanded(child: _dayRing(_weekStats[i])),
             ],
           ),
-          const SizedBox(height: 12),
-          _demoTargetButtons(scheme),
         ],
       ),
     );

@@ -12,119 +12,187 @@ class ModePicker extends StatelessWidget {
     this.compact = false,
   });
 
+  IconData _iconFor(ActivityMode mode) => switch (mode) {
+        ActivityMode.sepeda => Icons.directions_bike_rounded,
+        ActivityMode.lari => Icons.directions_run_rounded,
+        ActivityMode.jalan => Icons.directions_walk_rounded,
+        ActivityMode.motor => Icons.two_wheeler_rounded,
+        ActivityMode.mobil => Icons.directions_car_rounded,
+      };
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final mode in ActivityMode.values)
-          Expanded(
-            child: InkWell(
-              onTap: onChanged == null ? null : () => onChanged!(mode),
-              borderRadius: BorderRadius.circular(16),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-                child: Column(
-                  children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      width: compact ? 48 : 56,
-                      height: compact ? 60 : 70,
-                      transform: Matrix4.translationValues(
-                        0,
-                        mode == selected ? -3 : 0,
-                        0,
-                      ),
-                      child: ClipPath(
-                        clipper: const DiamondClipper(),
-                        child: Container(
-                          color: mode == selected
-                              ? AppColors.signOrange
-                              : (dark ? AppColors.senjaCard : Colors.white),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Positioned.fill(
-                                child: CustomPaint(
-                                  painter: _DiamondOutlinePainter(
-                                    color: mode == selected
-                                        ? Colors.white.withValues(alpha: 0.85)
-                                        : scheme.outline,
-                                  ),
-                                ),
-                              ),
-                              ModePictogram(
-                                mode: mode,
-                                size: compact ? 31 : 36,
-                                color: mode == selected
-                                    ? Colors.white
-                                    : scheme.onSurface,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      mode.label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: compact ? 11 : 12,
-                        fontWeight:
-                            mode == selected ? FontWeight.w900 : FontWeight.w700,
-                        color: mode == selected
-                            ? AppColors.signOrange
-                            : scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Container(
-                      width: 22,
-                      height: 3,
-                      decoration: BoxDecoration(
-                        color: mode == selected
-                            ? AppColors.signOrange
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                  ],
-                ),
+    final diamondSize = compact ? 38.0 : 44.0;
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 6, vertical: compact ? 8 : 10),
+      decoration: BoxDecoration(
+        color: dark
+            ? Colors.white.withValues(alpha: 0.03)
+            : AppColors.pagi.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.65),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          for (final mode in ActivityMode.values)
+            Expanded(
+              child: _ModeTile(
+                label: mode.label,
+                icon: _iconFor(mode),
+                isSelected: mode == selected,
+                compact: compact,
+                diamondSize: diamondSize,
+                dark: dark,
+                scheme: scheme,
+                onTap: onChanged == null ? null : () => onChanged!(mode),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-class _DiamondOutlinePainter extends CustomPainter {
-  final Color color;
-  const _DiamondOutlinePainter({required this.color});
+class _ModeTile extends StatelessWidget {
+  const _ModeTile({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.compact,
+    required this.diamondSize,
+    required this.dark,
+    required this.scheme,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final bool compact;
+  final double diamondSize;
+  final bool dark;
+  final ColorScheme scheme;
+  final VoidCallback? onTap;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..moveTo(size.width / 2, size.height * 0.07)
-      ..lineTo(size.width * 0.92, size.height / 2)
-      ..lineTo(size.width / 2, size.height * 0.93)
-      ..lineTo(size.width * 0.08, size.height / 2)
-      ..close();
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4,
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(compact ? 10 : 12);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: diamondSize + 16,
+                height: diamondSize + 16,
+                child: Center(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    transform: Matrix4.translationValues(0, isSelected ? -2 : 0, 0),
+                    child: Transform.rotate(
+                      angle: math.pi / 4,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        width: diamondSize,
+                        height: diamondSize,
+                        decoration: BoxDecoration(
+                          borderRadius: radius,
+                          gradient: isSelected
+                              ? const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    AppColors.signOrangeSoft,
+                                    AppColors.signOrange,
+                                  ],
+                                )
+                              : null,
+                          color: isSelected
+                              ? null
+                              : (dark ? AppColors.senjaCard : Colors.white),
+                          border: Border.all(
+                            color: isSelected
+                                ? Colors.white.withValues(alpha: 0.75)
+                                : scheme.outlineVariant,
+                            width: isSelected ? 1.5 : 1.1,
+                          ),
+                          boxShadow: isSelected
+                              ? [
+                                  BoxShadow(
+                                    color: AppColors.signOrange
+                                        .withValues(alpha: 0.32),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ]
+                              : [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(
+                                      alpha: dark ? 0.16 : 0.05,
+                                    ),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                        ),
+                        child: Transform.rotate(
+                          angle: -math.pi / 4,
+                          child: Icon(
+                            icon,
+                            size: compact ? 20 : 23,
+                            color: isSelected
+                                ? Colors.white
+                                : scheme.onSurface.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: compact ? 11 : 12,
+                  fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                  color: isSelected
+                      ? AppColors.signOrange
+                      : scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 3),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                width: isSelected ? 18 : 0,
+                height: 2.5,
+                decoration: BoxDecoration(
+                  color: AppColors.signOrange,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
-
-  @override
-  bool shouldRepaint(_DiamondOutlinePainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 /// Ilustrasi foto contoh flat: pantai, bukit, jalan, dan sepeda.

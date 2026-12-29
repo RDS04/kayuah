@@ -64,7 +64,6 @@ class HomeScreenState extends State<HomeScreen>
   DateTime _selectedDay = dateOnly(DateTime.now());
   bool _loading = true;
   bool _perangkatTerhubung = false;
-  bool _demoTargetReached = false;
   final Set<int> _likedIds = <int>{};
   late final AnimationController _healthSweepController;
 
@@ -216,34 +215,6 @@ class HomeScreenState extends State<HomeScreen>
     });
   }
 
-  Future<void> _triggerDemoTargetReached() async {
-    setState(() {
-      _selectedDay = dateOnly(DateTime.now());
-      _demoTargetReached = true;
-    });
-    _healthSweepController.forward(from: 0);
-    final target = widget.settings.dailyCalorieTarget.round();
-    final todayCal = _statFor(dateOnly(DateTime.now())).calories.round();
-    final shownCal = todayCal >= target ? todayCal : target;
-    await KayuahAnimasiTarget.tampilkan(
-      context,
-      kalori: shownCal,
-      target: target,
-    );
-  }
-
-  Future<void> _replayTargetAnimation() async {
-    final target = widget.settings.dailyCalorieTarget.round();
-    final selectedCal = _statFor(_selectedDay).calories.round();
-    final shownCal =
-        (_demoTargetReached || selectedCal >= target) ? (selectedCal >= target ? selectedCal : target) : target;
-    await KayuahAnimasiTarget.tampilkan(
-      context,
-      kalori: shownCal,
-      target: target,
-    );
-  }
-
   Future<void> _loadWeather() async {
     setState(() {
       _weatherLoading = true;
@@ -267,35 +238,46 @@ class HomeScreenState extends State<HomeScreen>
   }
 
   DailyStat _statFor(DateTime date) {
-    final base = _weekStats.firstWhere(
-      (stat) => isSameDay(stat.date, date),
-      orElse: () => DailyStat(
-        date: date,
-        calories: 0,
-        steps: 0,
-        activeMinutes: 0,
-      ),
-    );
-    if (date.isAfter(dateOnly(DateTime.now()))) return base;
+    if (date.isAfter(dateOnly(DateTime.now()))) {
+      return DailyStat(date: date, calories: 0, steps: 0, activeMinutes: 0);
+    }
 
     var calories = 0.0;
     var steps = 0.0;
     var activeMinutes = 0.0;
     for (final activity in _activities) {
-      if (activity.isExample || !isSameDay(activity.startTime, date)) {
+      if (activity.isExample ||
+          activity.isVehicle ||
+          !isSameDay(activity.startTime, date)) {
         continue;
       }
       calories += activity.caloriesForWeight(widget.settings.currentWeightKg);
       steps += activity.mode.estimatedStepsFor(activity.distanceMeters);
-      if (!activity.isVehicle) {
-        activeMinutes += activity.durationSeconds / 60;
-      }
+      activeMinutes += activity.durationSeconds / 60;
     }
-    return base.plus(
+    return DailyStat(
+      date: date,
       calories: calories,
       steps: steps,
       activeMinutes: activeMinutes,
     );
+  }
+
+  double _recordedAvgSpeedKmh(DateTime date) {
+    if (date.isAfter(dateOnly(DateTime.now()))) return 0;
+    var totalDistance = 0.0;
+    var totalSeconds = 0;
+    for (final activity in _activities) {
+      if (activity.isExample ||
+          activity.isVehicle ||
+          !isSameDay(activity.startTime, date)) {
+        continue;
+      }
+      totalDistance += activity.distanceMeters;
+      totalSeconds += activity.durationSeconds;
+    }
+    if (totalSeconds <= 0) return 0;
+    return totalDistance / totalSeconds * 3.6;
   }
 
   Future<void> _openTargetSettings(TargetSection section) async {

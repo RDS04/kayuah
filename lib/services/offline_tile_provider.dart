@@ -82,7 +82,7 @@ class KayuhOfflineTileProvider extends TileProvider {
     required int y,
     required String areaId,
   }) async {
-    final key = 'osm:$z/$x/$y';
+    final key = 'mb:${MapboxConfig.customStyleId}:$z/$x/$y';
     final cached = await DatabaseHelper.instance.getMapTile(z, x, y);
     if (cached != null) {
       putInMemory(key, cached);
@@ -141,7 +141,8 @@ class _OfflineTileImageProvider
   final int y;
   final bool useSqlite;
 
-  String get _cacheKey => useSqlite ? 'osm:$z/$x/$y' : url;
+  String get _cacheKey =>
+      useSqlite ? 'mb:${MapboxConfig.customStyleId}:$z/$x/$y' : url;
 
   @override
   Future<_OfflineTileImageProvider> obtainKey(

@@ -183,59 +183,6 @@ extension _HomeUpdateBanner on HomeScreenState {
     );
   }
 
-  Widget _demoTargetButtons(ColorScheme scheme) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'TOMBOL CONTOH ANIMASI TARGET',
-            style: TextStyle(
-              color: scheme.onSurfaceVariant,
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.0,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed: _triggerDemoTargetReached,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.signOrange,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
-                  ),
-                  child: const Text('Capai target hari ini'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _replayTargetAnimation,
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
-                  ),
-                  child: const Text('Putar ulang animasi'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _recordedCaloriesBreakdown(ColorScheme scheme) {
     final byMode = <ActivityMode, double>{};
     for (final a in _activities) {
