@@ -194,7 +194,7 @@ class HomeScreenState extends State<HomeScreen>
 
   /// Putar animasi sekali per hari tepat saat kalori hari ini mencapai target.
   Future<void> _checkDailyCalorieCelebration() async {
-    final target = widget.settings.dailyCalorieTarget;
+    final target = widget.settings.dailyCalorieTarget.round();
     if (target <= 0 || _weekStats.isEmpty) return;
     final today = dateOnly(DateTime.now());
     final todayStat = _statFor(today);
@@ -221,7 +221,7 @@ class HomeScreenState extends State<HomeScreen>
       _demoTargetReached = true;
     });
     _healthSweepController.forward(from: 0);
-    final target = widget.settings.dailyCalorieTarget;
+    final target = widget.settings.dailyCalorieTarget.round();
     final todayCal = _statFor(dateOnly(DateTime.now())).calories.round();
     final shownCal = todayCal >= target ? todayCal : target;
     await KayuahAnimasiTarget.tampilkan(
@@ -232,7 +232,7 @@ class HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _replayTargetAnimation() async {
-    final target = widget.settings.dailyCalorieTarget;
+    final target = widget.settings.dailyCalorieTarget.round();
     final selectedCal = _statFor(_selectedDay).calories.round();
     final shownCal =
         (_demoTargetReached || selectedCal >= target) ? (selectedCal >= target ? selectedCal : target) : target;
