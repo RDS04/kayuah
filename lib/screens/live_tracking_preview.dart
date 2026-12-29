@@ -49,8 +49,7 @@ class _FamilyPreview extends StatelessWidget {
                 ),
                 children: [
                   TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    urlTemplate: MapboxConfig.streetsTileUrl,
                     userAgentPackageName: 'com.kayuh.kayuh',
                     tileProvider: KayuhOfflineTileProvider.instance,
                   ),
@@ -77,7 +76,7 @@ class _FamilyPreview extends StatelessWidget {
                   const RichAttributionWidget(
                     attributions: [
                       TextSourceAttribution(
-                        'Â© OpenStreetMap contributors',
+                        '© Mapbox © OpenStreetMap',
                       ),
                     ],
                   ),

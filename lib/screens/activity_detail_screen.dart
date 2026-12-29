@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart' hide Path;
 import '../models/activity.dart';
 import '../models/activity_mode.dart';
 import '../services/database_helper.dart';
+import '../services/mapbox_config.dart';
 import '../services/offline_tile_provider.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';

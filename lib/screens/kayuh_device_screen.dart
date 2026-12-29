@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../services/kayuh_ble_service.dart';
+import '../services/mapbox_config.dart';
 
 part 'kayuh_device_painter.dart';
 part 'kayuh_device_faces.dart';
@@ -213,7 +214,7 @@ class _KayuhDeviceScreenState extends State<KayuhDeviceScreen>
 
   Future<ui.Image?> _fetchTileImage(int z, int x, int y) async {
     final urls = [
-      'https://mt1.google.com/vt/lyrs=m&x=$x&y=$y&z=$z',
+      MapboxConfig.tileDownloadUrl(z, x, y),
       'https://tile.openstreetmap.org/$z/$x/$y.png',
     ];
     for (final url in urls) {

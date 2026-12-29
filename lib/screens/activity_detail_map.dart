@@ -33,8 +33,7 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
                 ),
                 children: [
                   TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    urlTemplate: MapboxConfig.streetsTileUrl,
                     userAgentPackageName: 'com.kayuh.kayuh',
                     tileProvider: KayuhOfflineTileProvider.instance,
                   ),
@@ -129,7 +128,7 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
                   const RichAttributionWidget(
                     attributions: [
                       TextSourceAttribution(
-                        '© OpenStreetMap contributors',
+                        '© Mapbox © OpenStreetMap',
                       ),
                     ],
                   ),

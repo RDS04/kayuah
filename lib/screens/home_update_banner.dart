@@ -235,4 +235,47 @@ extension _HomeUpdateBanner on HomeScreenState {
       ),
     );
   }
+
+  Widget _recordedCaloriesBreakdown(ColorScheme scheme) {
+    final byMode = <ActivityMode, double>{};
+    for (final a in _activities) {
+      if (a.isExample || a.isVehicle || !isSameDay(a.startTime, _selectedDay)) {
+        continue;
+      }
+      final kcal = a.caloriesForWeight(widget.settings.currentWeightKg);
+      if (kcal > 0) {
+        byMode[a.mode] = (byMode[a.mode] ?? 0) + kcal;
+      }
+    }
+    if (byMode.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 4),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final entry in byMode.entries)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: AppColors.signOrange.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: AppColors.signOrange.withValues(alpha: 0.25),
+                ),
+              ),
+              child: Text(
+                '${entry.key.label} · ${formatNumber(entry.value)} kkal',
+                style: const TextStyle(
+                  color: AppColors.signOrange,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

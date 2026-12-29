@@ -68,26 +68,13 @@ extension _RecordMapView on _RecordScreenState {
                                     },
                                   ),
                                   children: [
-                                    if (_satelliteMode) ...[
-                                      TileLayer(
-                                        urlTemplate:
-                                            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-                                        userAgentPackageName: 'com.kayuh.kayuh',
-                                        tileProvider: KayuhOfflineTileProvider.instance,
-                                      ),
-                                      TileLayer(
-                                        urlTemplate:
-                                            'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-                                        userAgentPackageName: 'com.kayuh.kayuh',
-                                        tileProvider: KayuhOfflineTileProvider.instance,
-                                      ),
-                                    ] else
-                                      TileLayer(
-                                        urlTemplate:
-                                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                        userAgentPackageName: 'com.kayuh.kayuh',
-                                        tileProvider: KayuhOfflineTileProvider.instance,
-                                      ),
+                                    TileLayer(
+                                      urlTemplate: _satelliteMode
+                                          ? MapboxConfig.satelliteTileUrl
+                                          : MapboxConfig.streetsTileUrl,
+                                      userAgentPackageName: 'com.kayuh.kayuh',
+                                      tileProvider: KayuhOfflineTileProvider.instance,
+                                    ),
                                     CircleLayer(
                                       circles: [
                                         CircleMarker(

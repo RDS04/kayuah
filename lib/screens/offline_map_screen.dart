@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/activity_mode.dart';
 import '../services/auth_service.dart';
 import '../services/compass_service.dart';
+import '../services/mapbox_config.dart';
 import '../services/database_helper.dart';
 import '../services/offline_tile_provider.dart';
 import '../services/settings_service.dart';
@@ -192,48 +193,55 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
 
   Future<void> _fetchFastestRoute(_OfflineLocation dest) async {
     final origin = _currentPos ?? _padang;
-    final profile = switch (_routeMode) {
+    final mapboxProfile = switch (_routeMode) {
+      ActivityMode.sepeda => 'cycling',
+      ActivityMode.lari || ActivityMode.jalan => 'walking',
+      ActivityMode.motor || ActivityMode.mobil => 'driving',
+    };
+    final osrmProfile = switch (_routeMode) {
       ActivityMode.sepeda => 'cycling',
       ActivityMode.lari || ActivityMode.jalan => 'foot',
       ActivityMode.motor || ActivityMode.mobil => 'driving',
     };
     setState(() => _routing = true);
     try {
-      final url =
-          'https://router.project-osrm.org/route/v1/$profile/'
-          '${origin.longitude},${origin.latitude};${dest.lng},${dest.lat}'
-          '?overview=full&geometries=geojson';
-      final res = await http
-          .get(Uri.parse(url))
-          .timeout(const Duration(seconds: 8));
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        final json = jsonDecode(res.body) as Map<String, dynamic>;
-        final routes = json['routes'] as List?;
-        if (routes != null && routes.isNotEmpty) {
-          final first = Map<String, dynamic>.from(routes.first as Map);
-          final coords = (first['geometry']['coordinates'] as List)
-              .map((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()))
-              .toList();
-          final dist = (first['distance'] as num?)?.toDouble();
-          final dur = (first['duration'] as num?)?.round();
-          setState(() {
-            _isOnline = true;
-            _routePoints = coords;
-            _routeDistanceMeters = dist;
-            _routeDurationSeconds = dur;
-          });
-          if (coords.length >= 2) {
-            try {
-              _mapController.fitCamera(
-                CameraFit.bounds(
-                  bounds: LatLngBounds.fromPoints(coords),
-                  padding: const EdgeInsets.fromLTRB(44, 140, 44, 240),
-                ),
-              );
-            } catch (_) {}
+      final urls = [
+        MapboxConfig.directionsUrl(
+          profile: mapboxProfile,
+          startLng: origin.longitude, startLat: origin.latitude,
+          endLng: dest.lng, endLat: dest.lat,
+        ),
+        'https://router.project-osrm.org/route/v1/$osrmProfile/${origin.longitude},${origin.latitude};${dest.lng},${dest.lat}?overview=full&geometries=geojson',
+      ];
+      for (final url in urls) {
+        final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 8));
+        if (!mounted) return;
+        if (res.statusCode == 200) {
+          final json = jsonDecode(res.body) as Map<String, dynamic>;
+          final routes = json['routes'] as List?;
+          if (routes != null && routes.isNotEmpty) {
+            final first = Map<String, dynamic>.from(routes.first as Map);
+            final coords = (first['geometry']['coordinates'] as List)
+                .map((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()))
+                .toList();
+            setState(() {
+              _isOnline = true;
+              _routePoints = coords;
+              _routeDistanceMeters = (first['distance'] as num?)?.toDouble();
+              _routeDurationSeconds = (first['duration'] as num?)?.round();
+            });
+            if (coords.length >= 2) {
+              try {
+                _mapController.fitCamera(
+                  CameraFit.bounds(
+                    bounds: LatLngBounds.fromPoints(coords),
+                    padding: const EdgeInsets.fromLTRB(44, 140, 44, 240),
+                  ),
+                );
+              } catch (_) {}
+            }
+            return;
           }
-          return;
         }
       }
     } catch (_) {
@@ -308,9 +316,9 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
 
     try {
       await Future.wait([
+        _searchMapbox(trimmed, origin).then(merge),
         _searchPhoton(trimmed, origin).then(merge),
         _searchNominatim(trimmed, origin, bounded: true).then(merge),
-        _searchNominatim(trimmed, origin, bounded: false).then(merge),
       ]);
     } catch (_) {
       // Tetap gunakan hasil katalog lokal bila sedang offline.

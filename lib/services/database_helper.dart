@@ -270,4 +270,14 @@ class DatabaseHelper {
       whereArgs: [activeUserId],
     );
   }
+
+  Future<void> deleteMessage(int id) async {
+    if (kIsWeb) return;
+    final db = await database;
+    await db.delete(
+      'messages',
+      where: 'id = ? AND userId = ?',
+      whereArgs: [id, activeUserId],
+    );
+  }
 }

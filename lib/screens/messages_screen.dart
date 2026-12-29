@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/activity.dart';
 import '../services/app_update_service.dart';
@@ -9,154 +10,16 @@ import '../services/database_helper.dart';
 import '../services/kayuh_ble_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/kayuh_message_button.dart';
 import 'kayuh_device_screen.dart';
 
-class StoredMessage {
-  final int id;
-  final String type;
-  final String title;
-  final String body;
-  final bool isRead;
-  final DateTime createdAt;
-
-  const StoredMessage({
-    required this.id,
-    required this.type,
-    required this.title,
-    required this.body,
-    required this.isRead,
-    required this.createdAt,
-  });
-
-  factory StoredMessage.fromMap(Map<String, dynamic> map) {
-    final rawRead = map['isRead'];
-    final isRead = rawRead is bool ? rawRead : (rawRead == 1);
-    return StoredMessage(
-      id: (map['id'] as num?)?.toInt() ?? 0,
-      type: (map['type'] as String?) ?? 'info',
-      title: (map['title'] as String?) ?? 'Notifikasi',
-      body: (map['body'] as String?) ?? '',
-      isRead: isRead,
-      createdAt:
-          DateTime.tryParse('${map['createdAt'] ?? ''}')?.toLocal() ??
-              DateTime.now(),
-    );
-  }
-}
-
-class FollowerNotification {
-  final int id;
-  final String name;
-  final String email;
-  final DateTime? followedAt;
-
-  const FollowerNotification({
-    required this.id,
-    required this.name,
-    required this.email,
-    this.followedAt,
-  });
-
-  factory FollowerNotification.fromMap(Map<String, dynamic> map) {
-    return FollowerNotification(
-      id: (map['id'] as num?)?.toInt() ?? 0,
-      name: (map['name'] as String?) ?? 'Pengguna Kayuah',
-      email: (map['email'] as String?) ?? '',
-      followedAt: DateTime.tryParse('${map['followedAt'] ?? ''}')?.toLocal(),
-    );
-  }
-}
-
-/// Tombol ikon Pesan untuk header Beranda, tepat di sebelah tombol Perangkat,
-/// lengkap dengan lencana angka jumlah pesan masuk.
-class KayuhMessageButton extends StatelessWidget {
-  const KayuhMessageButton({
-    super.key,
-    required this.onTap,
-    this.unreadCount = 0,
-  });
-
-  final VoidCallback onTap;
-  final int unreadCount;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        AppUpdateService.instance,
-        KayuhBleService.instance,
-      ]),
-      builder: (context, _) {
-        final totalCount = unreadCount +
-            (AppUpdateService.instance.hasUpdate ? 1 : 0) +
-            (KayuhBleService.instance.isConnected ? 1 : 0);
-        final badgeText = totalCount > 99 ? '99+' : '$totalCount';
-
-        return Material(
-          color: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(11),
-            side: const BorderSide(color: Color(0xFFE3E0DA)),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(11),
-            onTap: onTap,
-            child: SizedBox(
-              width: 42,
-              height: 40,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  const Icon(
-                    Icons.mail_outline_rounded,
-                    size: 20,
-                    color: Color(0xFF232323),
-                  ),
-                  if (totalCount > 0)
-                    Positioned(
-                      right: -4,
-                      top: -4,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 1.5,
-                        ),
-                        constraints: const BoxConstraints(
-                          minWidth: 18,
-                          minHeight: 18,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.signOrange,
-                          borderRadius: BorderRadius.circular(99),
-                          border: Border.all(color: Colors.white, width: 1.5),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          badgeText,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                            height: 1.1,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
+export '../widgets/kayuh_message_button.dart';
 
 /// Halaman Pesan & Notifikasi Kayuah:
-/// 1. Status & waktu perangkat terhubung (jam + durasi tersampaikan)
+/// 1. Status & waktu perangkat terhubung
 /// 2. Notifikasi pengikut baru dari database
 /// 3. Pencapaian semua aktivitas pengguna
+/// 4. Riwayat pesan tersimpan (geser kiri atau kanan untuk menghapus)
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({
     super.key,
@@ -180,8 +43,11 @@ class MessagesScreen extends StatefulWidget {
 }
 
 class _MessagesScreenState extends State<MessagesScreen> {
+  static const String _dismissedPrefsKey = 'kayuah_dismissed_msg_keys_v1';
+
   late List<FollowerNotification> _followers;
   late List<StoredMessage> _storedMessages;
+  Set<String> _dismissedKeys = <String>{};
   Timer? _tickTimer;
 
   @override
@@ -189,6 +55,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
     super.initState();
     _followers = List.of(widget.followers);
     _storedMessages = List.of(widget.storedMessages);
+    _loadDismissed();
     _refreshAll();
     _tickTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
@@ -199,6 +66,36 @@ class _MessagesScreenState extends State<MessagesScreen> {
   void dispose() {
     _tickTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadDismissed() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getStringList(_dismissedPrefsKey) ?? const [];
+    if (!mounted) return;
+    setState(() => _dismissedKeys = saved.toSet());
+  }
+
+  Future<void> _dismissByKey(String key, {StoredMessage? stored}) async {
+    setState(() {
+      _dismissedKeys.add(key);
+      if (stored != null) {
+        _storedMessages.removeWhere((m) => m.id == stored.id);
+      }
+    });
+    if (stored != null) {
+      unawaited(DatabaseHelper.instance.deleteMessage(stored.id));
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_dismissedPrefsKey, _dismissedKeys.toList());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Pesan dihapus.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
   }
 
   Future<void> _refreshAll() async {
@@ -281,9 +178,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
     return '${diff.inDays} hari lalu';
   }
 
-  String _formatClockAndElapsed(DateTime dt) {
-    return '${_formatElapsed(dt)} · ${_formatClock(dt)}';
-  }
+  String _formatClockAndElapsed(DateTime dt) =>
+      '${_formatElapsed(dt)} · ${_formatClock(dt)}';
 
   @override
   Widget build(BuildContext context) {
@@ -303,6 +199,13 @@ class _MessagesScreenState extends State<MessagesScreen> {
         bestActivity = a;
       }
     }
+
+    final visibleFollowers = _followers
+        .where((f) => !_dismissedKeys.contains('follower_${f.id}'))
+        .toList();
+    final visibleActivities = widget.activities
+        .where((a) => !_dismissedKeys.contains('act_${a.id ?? a.startTime.toIso8601String()}'))
+        .toList();
 
     return Scaffold(
       backgroundColor: scheme.surface,
@@ -335,9 +238,22 @@ class _MessagesScreenState extends State<MessagesScreen> {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
-                if (update != null)
-                  _messageCard(
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    'Geser pesan ke kiri atau kanan untuk menghapus',
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (update != null &&
+                    !_dismissedKeys.contains('update_${update.version}'))
+                  _dismissibleCard(
                     context,
+                    itemKey: 'update_${update.version}',
                     icon: Icons.system_update_rounded,
                     accent: AppColors.signOrange,
                     title: 'Pembaruan Tersedia · v${update.version}',
@@ -354,43 +270,43 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       child: Text(updater.downloading ? 'Mengunduh…' : 'Update'),
                     ),
                   ),
-
-                // 1. Notifikasi Perangkat Terhubung
-                _messageCard(
-                  context,
-                  icon: ble.isConnected
-                      ? Icons.bluetooth_connected
-                      : Icons.memory_outlined,
-                  accent: ble.isConnected ? AppColors.forest : AppColors.asphalt,
-                  title: ble.isConnected
-                      ? 'Perangkat ${ble.deviceName} Terhubung'
-                      : 'Status Perangkat KAYUAH',
-                  body: ble.isConnected
-                      ? 'Tersampaikan sejak jam ${_formatClock(connectedTime)} '
-                          '(${_formatElapsed(connectedTime)}). '
-                          'Baterai ${ble.batteryPercent ?? 100}% · Sinyal ${ble.rssiDbm ?? '-'} dBm.'
-                      : 'Hubungkan perangkat Arduino UNO R4 (Kayuh-R4) lewat tombol Perangkat di Beranda.',
-                  time: ble.isConnected
-                      ? _formatClockAndElapsed(connectedTime)
-                      : 'Siap',
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const KayuhDeviceScreen(),
-                      ),
-                    );
-                  },
-                ),
-
-                // 2. Notifikasi Pengikut Baru
-                if (_followers.isNotEmpty) ...[
+                if (!_dismissedKeys.contains('device_status'))
+                  _dismissibleCard(
+                    context,
+                    itemKey: 'device_status',
+                    icon: ble.isConnected
+                        ? Icons.bluetooth_connected
+                        : Icons.memory_outlined,
+                    accent:
+                        ble.isConnected ? AppColors.forest : AppColors.asphalt,
+                    title: ble.isConnected
+                        ? 'Perangkat ${ble.deviceName} Terhubung'
+                        : 'Status Perangkat KAYUAH',
+                    body: ble.isConnected
+                        ? 'Tersampaikan sejak jam ${_formatClock(connectedTime)} '
+                            '(${_formatElapsed(connectedTime)}). '
+                            'Baterai ${ble.batteryPercent ?? 100}% · Sinyal ${ble.rssiDbm ?? '-'} dBm.'
+                        : 'Hubungkan perangkat Arduino UNO R4 (Kayuh-R4) lewat tombol Perangkat di Beranda.',
+                    time: ble.isConnected
+                        ? _formatClockAndElapsed(connectedTime)
+                        : 'Siap',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const KayuhDeviceScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                if (visibleFollowers.isNotEmpty) ...[
                   _sectionHeader(
                     context,
-                    'Pengikut Baru (${_followers.length})',
+                    'Pengikut Baru (${visibleFollowers.length})',
                   ),
-                  for (final f in _followers)
-                    _messageCard(
+                  for (final f in visibleFollowers)
+                    _dismissibleCard(
                       context,
+                      itemKey: 'follower_${f.id}',
                       icon: Icons.person_add_alt_1_rounded,
                       accent: AppColors.signOrange,
                       title: '${f.name} mengikuti akunmu',
@@ -401,28 +317,29 @@ class _MessagesScreenState extends State<MessagesScreen> {
                           : 'Baru saja',
                     ),
                 ],
-
-                // 3. Pencapaian Semua Aktivitas
-                if (widget.activities.isNotEmpty) ...[
+                if (visibleActivities.isNotEmpty) ...[
                   _sectionHeader(
                     context,
-                    'Pencapaian Aktivitas (${widget.activities.length})',
+                    'Pencapaian Aktivitas (${visibleActivities.length})',
                   ),
-                  _messageCard(
-                    context,
-                    icon: Icons.emoji_events_rounded,
-                    accent: const Color(0xFFD97706),
-                    title:
-                        'Total ${widget.activities.length} Aktivitas Tercapai!',
-                    body:
-                        'Total jarak ${formatDistance(totalDistanceMeters)} · '
-                        'Waktu bergerak ${formatDuration(totalDurationSeconds)}'
-                        '${bestActivity != null ? ' · Rekor terjauh: ${formatDistance(bestActivity.distanceMeters)}' : ''}.',
-                    time: 'Rekap',
-                  ),
-                  for (final a in widget.activities)
-                    _messageCard(
+                  if (!_dismissedKeys.contains('activity_summary'))
+                    _dismissibleCard(
                       context,
+                      itemKey: 'activity_summary',
+                      icon: Icons.emoji_events_rounded,
+                      accent: const Color(0xFFD97706),
+                      title:
+                          'Total ${widget.activities.length} Aktivitas Tercapai!',
+                      body:
+                          'Total jarak ${formatDistance(totalDistanceMeters)} · '
+                          'Waktu bergerak ${formatDuration(totalDurationSeconds)}'
+                          '${bestActivity != null ? ' · Rekor terjauh: ${formatDistance(bestActivity.distanceMeters)}' : ''}.',
+                      time: 'Rekap',
+                    ),
+                  for (final a in visibleActivities)
+                    _dismissibleCard(
+                      context,
+                      itemKey: 'act_${a.id ?? a.startTime.toIso8601String()}',
                       icon: bestActivity?.id == a.id &&
                               widget.activities.length > 1
                           ? Icons.workspace_premium_rounded
@@ -438,16 +355,16 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       time: _formatClockAndElapsed(a.startTime),
                     ),
                 ],
-
-                // 4. Riwayat Pesan Tersimpan di Database
                 if (_storedMessages.isNotEmpty) ...[
                   _sectionHeader(
                     context,
                     'Riwayat Pesan Database (${_storedMessages.length})',
                   ),
                   for (final m in _storedMessages)
-                    _messageCard(
+                    _dismissibleCard(
                       context,
+                      itemKey: 'stored_${m.id}',
+                      stored: m,
                       icon: switch (m.type) {
                         'device_connected' => Icons.bluetooth_connected,
                         'follow' => Icons.person_add_alt_1_rounded,
@@ -465,16 +382,17 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       time: _formatClockAndElapsed(m.createdAt),
                     ),
                 ],
-
-                _messageCard(
-                  context,
-                  icon: Icons.waving_hand_outlined,
-                  accent: AppColors.forest,
-                  title: 'Selamat datang, $greetingName!',
-                  body:
-                      'Rekam rute sepeda, lari, jalan, motor, atau mobil secara offline maupun online. Semua riwayat tersimpan rapi di akunmu.',
-                  time: 'Info KAYUAH',
-                ),
+                if (!_dismissedKeys.contains('welcome_info'))
+                  _dismissibleCard(
+                    context,
+                    itemKey: 'welcome_info',
+                    icon: Icons.waving_hand_outlined,
+                    accent: AppColors.forest,
+                    title: 'Selamat datang, $greetingName!',
+                    body:
+                        'Rekam rute sepeda, lari, jalan, motor, atau mobil secara offline maupun online. Semua riwayat tersimpan rapi di akunmu.',
+                    time: 'Info KAYUAH',
+                  ),
               ],
             );
           },
@@ -498,8 +416,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
     );
   }
 
-  Widget _messageCard(
+  Widget _dismissibleCard(
     BuildContext context, {
+    required String itemKey,
+    StoredMessage? stored,
     required IconData icon,
     required Color accent,
     required String title,
@@ -508,78 +428,16 @@ class _MessagesScreenState extends State<MessagesScreen> {
     Widget? trailing,
     VoidCallback? onTap,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: accent, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          time,
-                          style: TextStyle(
-                            color: scheme.onSurfaceVariant,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      body,
-                      style: TextStyle(
-                        color: scheme.onSurfaceVariant,
-                        fontSize: 13,
-                        height: 1.4,
-                      ),
-                    ),
-                    if (trailing != null) ...[
-                      const SizedBox(height: 10),
-                      trailing,
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return KayuhDismissibleMessageCard(
+      itemKey: itemKey,
+      icon: icon,
+      accent: accent,
+      title: title,
+      body: body,
+      time: time,
+      trailing: trailing,
+      onTap: onTap,
+      onDismissed: () => _dismissByKey(itemKey, stored: stored),
     );
   }
 }

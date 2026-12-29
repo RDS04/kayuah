@@ -8,6 +8,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 
 import 'database_helper.dart';
+import 'mapbox_config.dart';
 
 /// TileProvider offline-first untuk peta Kayuh:
 /// 1. Cek cache memori & SQLite (`kayuh.db` tabel `map_tiles`).
@@ -88,7 +89,7 @@ class KayuhOfflineTileProvider extends TileProvider {
       return cached.length;
     }
 
-    final url = 'https://tile.openstreetmap.org/$z/$x/$y.png';
+    final url = MapboxConfig.tileDownloadUrl(z, x, y);
     final response = await http
         .get(Uri.parse(url), headers: {'User-Agent': 'com.kayuh.app/1.0'})
         .timeout(const Duration(seconds: 10));
@@ -110,13 +111,16 @@ class KayuhOfflineTileProvider extends TileProvider {
   @override
   ImageProvider getImage(TileCoordinates coordinates, TileLayer options) {
     final url = getTileUrl(coordinates, options);
-    final isOsm = url.contains('openstreetmap.org');
+    final cacheable =
+        url.contains(MapboxConfig.customStyleId) ||
+            url.contains('api.mapbox.com/styles/v1/mapbox/streets-v12') ||
+            url.contains('openstreetmap.org');
     return _OfflineTileImageProvider(
       url: url,
       z: coordinates.z,
       x: coordinates.x,
       y: coordinates.y,
-      useSqlite: isOsm,
+      useSqlite: cacheable,
     );
   }
 }

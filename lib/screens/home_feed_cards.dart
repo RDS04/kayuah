@@ -236,8 +236,7 @@ extension _HomeFeedCards on HomeScreenState {
                       ),
                       children: [
                         TileLayer(
-                          urlTemplate:
-                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          urlTemplate: MapboxConfig.streetsTileUrl,
                           userAgentPackageName: 'com.kayuh.kayuh',
                           tileProvider: KayuhOfflineTileProvider.instance,
                         ),

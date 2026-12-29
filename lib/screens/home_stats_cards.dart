@@ -216,6 +216,7 @@ extension _HomeStatsCards on HomeScreenState {
                   height: 1,
                   color: scheme.outlineVariant.withValues(alpha: 0.45),
                 ),
+                if (!selectedIsFuture) _recordedCaloriesBreakdown(scheme),
                 InkWell(
                   onTap: () => _openTargetSettings(TargetSection.waktu),
                   borderRadius: BorderRadius.circular(12),

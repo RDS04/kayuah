@@ -203,29 +203,60 @@ extension _OfflineMapStorage on _OfflineMapScreenState {
     });
     _ticker = createTicker(_onMapTick)..start();
     try {
-      final perm = await Geolocator.checkPermission();
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
       if (perm == LocationPermission.denied ||
           perm == LocationPermission.deniedForever) {
         return;
       }
       final last = await Geolocator.getLastKnownPosition();
       if (last != null && mounted) {
+        final pos = LatLng(last.latitude, last.longitude);
         _updateState(() {
-          _currentPos = LatLng(last.latitude, last.longitude);
+          _currentPos = pos;
           if (last.heading >= 0) _gpsHeading = last.heading;
         });
+        if (_followPosition && _selected == null) {
+          try {
+            _mapController.move(pos, _mapController.camera.zoom);
+          } catch (_) {}
+        }
+      }
+      if (_currentPos == null) {
+        try {
+          final current = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              timeLimit: Duration(seconds: 8),
+            ),
+          );
+          if (mounted) {
+            final pos = LatLng(current.latitude, current.longitude);
+            _updateState(() {
+              _currentPos = pos;
+              if (current.heading >= 0) _gpsHeading = current.heading;
+            });
+            if (_followPosition && _selected == null) {
+              try {
+                _mapController.move(pos, _mapController.camera.zoom);
+              } catch (_) {}
+            }
+          }
+        } catch (_) {}
       }
       final LocationSettings settings =
           (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
               ? AndroidSettings(
                   accuracy: LocationAccuracy.bestForNavigation,
-                  distanceFilter: 3,
+                  distanceFilter: 0,
                   intervalDuration: const Duration(seconds: 2),
-                  forceLocationManager: true,
+                  forceLocationManager: !_isOnline,
                 )
               : const LocationSettings(
                   accuracy: LocationAccuracy.high,
-                  distanceFilter: 3,
+                  distanceFilter: 0,
                 );
       _posSub = Geolocator.getPositionStream(
         locationSettings: settings,
@@ -367,6 +398,47 @@ extension _OfflineMapStorage on _OfflineMapScreenState {
         ],
       ),
     );
+  }
+
+  Future<List<_OfflineLocation>> _searchMapbox(
+    String query,
+    LatLng origin,
+  ) async {
+    try {
+      final uri = Uri.parse(
+        MapboxConfig.geocodingUrl(query, origin.latitude, origin.longitude),
+      );
+      final response = await http.get(uri).timeout(const Duration(seconds: 7));
+      if (response.statusCode != 200) return const [];
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final features = decoded['features'] as List? ?? const [];
+      final out = <_OfflineLocation>[];
+      for (final raw in features) {
+        final f = Map<String, dynamic>.from(raw as Map);
+        final center = f['center'] as List?;
+        if (center == null || center.length < 2) continue;
+        final lng = (center[0] as num).toDouble();
+        final lat = (center[1] as num).toDouble();
+        final name = (f['text'] as String?)?.trim() ?? query;
+        final placeName = (f['place_name'] as String?)?.trim() ?? '';
+        final region = placeName.startsWith('$name,')
+            ? placeName.substring(name.length + 1).trim()
+            : (placeName.isNotEmpty ? placeName : 'Mapbox');
+        out.add(
+          _OfflineLocation(
+            id: 'mb_${f['id'] ?? '${lat}_$lng'}',
+            name: name,
+            region: region,
+            lat: lat,
+            lng: lng,
+            baseSizeMb: 28,
+          ),
+        );
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
   }
 }
 
