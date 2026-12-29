@@ -329,7 +329,7 @@ extension _OfflineMapExplore on _OfflineMapScreenState {
                 ],
               ),
             ),
-            if (_query.trim().length >= 2) _buildSearchDropdown(),
+            if (_query.trim().isNotEmpty) _buildSearchDropdown(),
           ],
         ),
       ),
@@ -429,9 +429,35 @@ extension _OfflineMapExplore on _OfflineMapScreenState {
                         Icons.location_on_outlined,
                         color: AppColors.signOrange,
                       ),
-                      title: Text(
-                        loc.name,
-                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      title: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              loc.name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          if (_isStored(loc.id))
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.forest.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: const Text(
+                                'Offline',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.forest,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                       subtitle: Text(
                         loc.region,

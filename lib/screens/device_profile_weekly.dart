@@ -117,7 +117,7 @@ extension _DeviceProfileWeekly on DeviceProfileScreenState {
           ),
           const SizedBox(height: 6),
           Text(
-            'Statistik mingguan masih data contoh pratinjau. '
+            'Dihitung dari rekaman ${_profileMode.label} tersimpan. '
             'Ketuk titik grafik untuk mengganti minggu.',
             style: TextStyle(
               color: scheme.onSurfaceVariant,

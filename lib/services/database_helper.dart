@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../models/activity.dart';
+import 'auth_service.dart';
 
 class DatabaseHelper {
   DatabaseHelper._();
@@ -283,5 +284,48 @@ class DatabaseHelper {
       where: 'id = ? AND userId = ?',
       whereArgs: [id, activeUserId],
     );
+  }
+
+  /// Muat aktivitas lokal sekaligus sinkron dua arah dengan MySQL (`kayuah.activities`).
+  Future<List<ActivityModel>> syncAndLoadActivities({
+    required String baseUrl,
+    required int userId,
+  }) async {
+    final local = kIsWeb ? <ActivityModel>[] : await getAllActivities();
+    if (userId <= 0) return local;
+
+    final remote = await const AuthService().fetchActivities(
+      baseUrl: baseUrl,
+      userId: userId,
+    );
+
+    String keyOf(ActivityModel a) =>
+        '${a.startTime.toUtc().millisecondsSinceEpoch ~/ 1000}|${a.title.trim()}';
+
+    final remoteKeys = remote.map(keyOf).toSet();
+    final localKeys = local.map(keyOf).toSet();
+
+    for (final a in local) {
+      if (!a.isExample && !remoteKeys.contains(keyOf(a))) {
+        await const AuthService().saveActivity(
+          baseUrl: baseUrl,
+          userId: userId,
+          activity: a,
+        );
+      }
+    }
+
+    final merged = List<ActivityModel>.from(local);
+    for (final r in remote) {
+      if (!localKeys.contains(keyOf(r))) {
+        if (!kIsWeb) {
+          await insertActivity(r);
+        }
+        merged.add(r);
+      }
+    }
+
+    merged.sort((a, b) => b.startTime.compareTo(a.startTime));
+    return merged;
   }
 }

@@ -102,7 +102,10 @@ class DeviceProfileScreenState extends State<DeviceProfileScreen> {
   }
 
   Future<void> reload() async {
-    final data = await DatabaseHelper.instance.getAllActivities();
+    final data = await DatabaseHelper.instance.syncAndLoadActivities(
+      baseUrl: widget.settings.apiBaseUrl,
+      userId: widget.settings.userId,
+    );
     if (!mounted) return;
     setState(() {
       _activities = data;
@@ -247,7 +250,24 @@ class DeviceProfileScreenState extends State<DeviceProfileScreen> {
 
   void _updateState(VoidCallback fn) => setState(fn);
 
-  List<_WeekStat> get _weekly => _sampleWeekly[_profileMode]!;
+  List<_WeekStat> get _weekly {
+    return List.generate(12, (index) {
+      final start = _weekStart(index);
+      final end = start.add(const Duration(days: 7));
+      var distKm = 0.0;
+      var totalSeconds = 0;
+      var elevMeters = 0.0;
+      for (final a in _activities) {
+        if (a.isExample || a.mode != _profileMode) continue;
+        if (!a.startTime.isBefore(start) && a.startTime.isBefore(end)) {
+          distKm += a.distanceMeters / 1000.0;
+          totalSeconds += a.durationSeconds;
+          elevMeters += a.elevationGainMeters;
+        }
+      }
+      return _WeekStat(distKm, (totalSeconds / 60).round(), elevMeters.round());
+    });
+  }
 
   DateTime _weekStart(int index) {
     final monday = mondayOf(DateTime.now());

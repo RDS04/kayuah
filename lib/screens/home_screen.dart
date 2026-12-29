@@ -149,7 +149,10 @@ class HomeScreenState extends State<HomeScreen>
 
   Future<void> reload() async {
     final results = await Future.wait([
-      DatabaseHelper.instance.getAllActivities(),
+      DatabaseHelper.instance.syncAndLoadActivities(
+        baseUrl: widget.settings.apiBaseUrl,
+        userId: widget.settings.userId,
+      ),
       const DailyStatsService().loadWeek(DateTime.now()),
       DatabaseHelper.instance.getMessages(),
       if (widget.settings.userId > 0)

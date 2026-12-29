@@ -299,18 +299,31 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
             '${item.name.toLowerCase()}_${item.lat.toStringAsFixed(3)}_${item.lng.toStringAsFixed(3)}';
         if (seen.add(key)) all.add(item);
       }
+      final q = trimmed.toLowerCase();
+      int relevance(_OfflineLocation loc) {
+        final n = loc.name.toLowerCase();
+        if (n == q) return 0;
+        if (n.startsWith(q)) return 1;
+        if (n.contains(q)) return 2;
+        if (loc.region.toLowerCase().contains(q)) return 3;
+        return 4;
+      }
+
       double distOf(_OfflineLocation loc) => Geolocator.distanceBetween(
             origin.latitude,
             origin.longitude,
             loc.lat,
             loc.lng,
           );
-      var nearby = all.where((e) => distOf(e) <= 80000).toList();
-      if (nearby.isEmpty) nearby = List.of(all);
-      nearby.sort((a, b) => distOf(a).compareTo(distOf(b)));
+      final sorted = List<_OfflineLocation>.of(all)
+        ..sort((a, b) {
+          final rel = relevance(a).compareTo(relevance(b));
+          if (rel != 0) return rel;
+          return distOf(a).compareTo(distOf(b));
+        });
       setState(() {
-        if (nearby.isNotEmpty) _isOnline = true;
-        _onlineResults = nearby.take(15).toList();
+        if (sorted.isNotEmpty) _isOnline = true;
+        _onlineResults = sorted.take(15).toList();
       });
     }
 
@@ -318,7 +331,7 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
       await Future.wait([
         _searchMapbox(trimmed, origin).then(merge),
         _searchPhoton(trimmed, origin).then(merge),
-        _searchNominatim(trimmed, origin, bounded: true).then(merge),
+        _searchNominatim(trimmed, origin, bounded: false).then(merge),
       ]);
     } catch (_) {
       // Tetap gunakan hasil katalog lokal bila sedang offline.
@@ -451,13 +464,32 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
           location.name.toLowerCase().contains(query) ||
           location.region.toLowerCase().contains(query),
     );
-    final merged = <_OfflineLocation>[..._onlineResults];
-    final seenNames = merged.map((e) => e.name.toLowerCase()).toSet();
-    for (final item in local) {
-      if (seenNames.add(item.name.toLowerCase())) {
-        merged.add(item);
-      }
+    final merged = <_OfflineLocation>[];
+    final seenKeys = <String>{};
+
+    void addIfNew(_OfflineLocation loc) {
+      final key =
+          '${loc.name.toLowerCase()}_${loc.lat.toStringAsFixed(2)}_${loc.lng.toStringAsFixed(2)}';
+      if (seenKeys.add(key)) merged.add(loc);
     }
+
+    for (final item in local) {
+      addIfNew(item);
+    }
+    for (final item in _onlineResults) {
+      addIfNew(item);
+    }
+
+    int relevance(_OfflineLocation loc) {
+      final n = loc.name.toLowerCase();
+      if (n == query) return 0;
+      if (n.startsWith(query)) return 1;
+      if (n.contains(query)) return 2;
+      if (loc.region.toLowerCase().contains(query)) return 3;
+      return 4;
+    }
+
+    merged.sort((a, b) => relevance(a).compareTo(relevance(b)));
     return merged;
   }
 

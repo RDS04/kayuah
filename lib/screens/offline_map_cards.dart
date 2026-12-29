@@ -448,6 +448,19 @@ extension _OfflineMapCards on _OfflineMapScreenState {
                 ),
               ),
               const SizedBox(height: 16),
+              if (_query.trim().isNotEmpty) ...[
+                SectionTitle(
+                  title: 'Hasil pencarian "${_query.trim()}"',
+                ),
+                const SizedBox(height: 8),
+                if (_searchResults.isEmpty)
+                  const KayuhCard(
+                    child: Text('Wilayah tidak ditemukan. Coba kata kunci lain.'),
+                  )
+                else
+                  ..._searchResults.map(_locationResultCard),
+                const SizedBox(height: 16),
+              ],
               const SectionTitle(title: 'Area tersimpan'),
               const SizedBox(height: 8),
               if (_storedAreas.isEmpty)
@@ -455,7 +468,7 @@ extension _OfflineMapCards on _OfflineMapScreenState {
                   child: Text('Belum ada area tersimpan.'),
                 ),
               ..._storedAreas.map(_storedAreaCard),
-              if (recommendations.isNotEmpty) ...[
+              if (recommendations.isNotEmpty && _query.trim().isEmpty) ...[
                 const SizedBox(height: 16),
                 const SectionTitle(title: 'Rekomendasi area'),
                 const SizedBox(height: 8),
