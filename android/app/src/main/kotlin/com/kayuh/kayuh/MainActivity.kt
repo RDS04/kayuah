@@ -25,6 +25,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val COMPASS_CHANNEL = "com.kayuh.kayuh/compass"
         private const val NOTIF_CHANNEL = "com.kayuh.kayuh/notification"
+        private const val TRACKING_CHANNEL = "com.kayuh.kayuh/tracking"
         private const val OAUTH_CHANNEL = "com.kayuh.kayuh/oauth"
         private const val BLE_CHANNEL = "com.kayuh.kayuh/ble"
         private const val UPDATE_CHANNEL = "com.kayuh.kayuh/update"
@@ -62,6 +63,67 @@ class MainActivity : FlutterActivity() {
                     "cancel" -> {
                         notifHelper.cancel()
                         result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, TRACKING_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "start" -> {
+                        KayuhTrackingService.clearPoints()
+                        val intent = Intent(this, KayuhTrackingService::class.java).apply {
+                            action = KayuhTrackingService.ACTION_START
+                            putExtra(
+                                KayuhTrackingService.EXTRA_TITLE,
+                                call.argument<String>("title") ?: "Kayuah sedang merekam rute",
+                            )
+                            putExtra(
+                                KayuhTrackingService.EXTRA_BODY,
+                                call.argument<String>("body") ?: "Perekaman GPS berjalan di latar belakang.",
+                            )
+                            putExtra(
+                                KayuhTrackingService.EXTRA_PAUSED,
+                                call.argument<Boolean>("isPaused") ?: false,
+                            )
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            startForegroundService(intent)
+                        } else {
+                            startService(intent)
+                        }
+                        result.success(null)
+                    }
+                    "update" -> {
+                        val intent = Intent(this, KayuhTrackingService::class.java).apply {
+                            action = KayuhTrackingService.ACTION_UPDATE
+                            putExtra(
+                                KayuhTrackingService.EXTRA_TITLE,
+                                call.argument<String>("title") ?: "Kayuah sedang merekam rute",
+                            )
+                            putExtra(
+                                KayuhTrackingService.EXTRA_BODY,
+                                call.argument<String>("body") ?: "",
+                            )
+                            putExtra(
+                                KayuhTrackingService.EXTRA_PAUSED,
+                                call.argument<Boolean>("isPaused") ?: false,
+                            )
+                        }
+                        startService(intent)
+                        result.success(null)
+                    }
+                    "stop" -> {
+                        val intent = Intent(this, KayuhTrackingService::class.java).apply {
+                            action = KayuhTrackingService.ACTION_STOP
+                        }
+                        startService(intent)
+                        KayuhTrackingService.clearPoints()
+                        result.success(null)
+                    }
+                    "drainPoints" -> {
+                        result.success(KayuhTrackingService.drainPoints())
                     }
                     else -> result.notImplemented()
                 }

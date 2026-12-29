@@ -99,7 +99,7 @@ extension RecordingGpsLogic on RecordingController {
         }
         _recordedPointDuringAutoPause = false;
         _lastPosition = pos;
-        _lastMovementAt = DateTime.now();
+        _lastMovementAt = pos.timestamp;
         currentSpeedKmh = effectiveSpeed < 180 ? effectiveSpeed : 0;
         if (currentSpeedKmh > maxSpeedKmh) {
           maxSpeedKmh = currentSpeedKmh;
@@ -131,6 +131,7 @@ extension RecordingGpsLogic on RecordingController {
     final last = _lastPosition;
     var segmentDistance = 0.0;
     var dtSeconds = 0.0;
+    var advanceReference = last == null;
     if (last != null) {
       dtSeconds =
           pos.timestamp.difference(last.timestamp).inMilliseconds / 1000.0;
@@ -140,25 +141,27 @@ extension RecordingGpsLogic on RecordingController {
         pos.latitude,
         pos.longitude,
       );
-      final minSegment = pos.accuracy <= 25 ? 1.5 : 3.0;
+      final minSegment = pos.accuracy <= 25 ? 1.2 : 2.5;
       final maxSegment = math.max(
-        120.0,
+        150.0,
         math.max(1.0, dtSeconds) * _maxRealisticSpeedMs(),
       );
-      // Segmen yang salah satu ujungnya berakurasi buruk tidak dihitung ke
-      // jarak/elevasi (titiknya sendiri tetap disimpan di bawah), supaya
-      // jarak tidak melompat mengikuti jitter GPS.
       final segmentReliable =
           !poorAccuracy && last.accuracy <= maxAllowedAccuracy;
       if (segmentReliable &&
           segmentDistance >= minSegment &&
           segmentDistance <= maxSegment) {
         distanceMeters += segmentDistance;
+        advanceReference = true;
+      } else if (segmentDistance > maxSegment) {
+        advanceReference = true;
+        segmentDistance = 0;
       } else {
+        // Gerakan < minSegment: tahan _lastPosition agar terakumulasi ke titik berikutnya.
         segmentDistance = 0;
       }
       final elevDiff = pos.altitude - last.altitude;
-      if (segmentReliable && elevDiff > 1 && elevDiff < 30) {
+      if (advanceReference && segmentReliable && elevDiff > 1 && elevDiff < 30) {
         elevationGainMeters += elevDiff;
       }
     }
@@ -170,19 +173,18 @@ extension RecordingGpsLogic on RecordingController {
         ? gpsSpeedKmh
         : (derivedSpeedKmh < 180 ? derivedSpeedKmh : 0.0);
 
-    _lastPosition = pos;
-    // Titik berakurasi buruk tetap masuk garis rute, tetapi hanya bila
-    // sudah bergeser cukup jauh dari titik tersimpan terakhir agar garis
-    // tidak scribble saat diam.
-    if (!poorAccuracy || distanceFromStoredPoint >= 10) {
-      points.add(_toTrackPoint(pos));
+    if (advanceReference) {
+      _lastPosition = pos;
+      if (!poorAccuracy || distanceFromStoredPoint >= 10) {
+        points.add(_toTrackPoint(pos));
+      }
     }
     currentSpeedKmh = effectiveSpeed;
     if (effectiveSpeed > maxSpeedKmh && effectiveSpeed < 180) {
       maxSpeedKmh = effectiveSpeed;
     }
-    if (effectiveSpeed >= 1.2 || segmentDistance >= 2.5) {
-      _lastMovementAt = DateTime.now();
+    if (effectiveSpeed >= 1.2 || segmentDistance >= 2.0) {
+      _lastMovementAt = pos.timestamp;
     }
     _checkVoiceAnnouncement();
     _updateNotification();

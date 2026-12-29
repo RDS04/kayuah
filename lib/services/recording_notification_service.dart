@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 class RecordingNotificationService {
   static const MethodChannel _channel =
       MethodChannel('com.kayuh.kayuh/notification');
+  static const MethodChannel _trackingChannel =
+      MethodChannel('com.kayuh.kayuh/tracking');
 
   static bool get _isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -56,5 +58,56 @@ class RecordingNotificationService {
     try {
       await _channel.invokeMethod<void>('cancel');
     } catch (_) {}
+  }
+
+  static Future<void> startNativeTracking({
+    required String title,
+    required String body,
+    required bool isPaused,
+  }) async {
+    if (!_isAndroid) return;
+    try {
+      await _trackingChannel.invokeMethod<void>('start', {
+        'title': title,
+        'body': body,
+        'isPaused': isPaused,
+      });
+    } catch (_) {}
+  }
+
+  static Future<void> updateNativeTracking({
+    required String title,
+    required String body,
+    required bool isPaused,
+  }) async {
+    if (!_isAndroid) return;
+    try {
+      await _trackingChannel.invokeMethod<void>('update', {
+        'title': title,
+        'body': body,
+        'isPaused': isPaused,
+      });
+    } catch (_) {}
+  }
+
+  static Future<void> stopNativeTracking() async {
+    if (!_isAndroid) return;
+    try {
+      await _trackingChannel.invokeMethod<void>('stop');
+    } catch (_) {}
+  }
+
+  static Future<List<Map<String, dynamic>>> drainNativePoints() async {
+    if (!_isAndroid) return const [];
+    try {
+      final raw = await _trackingChannel.invokeMethod<List<dynamic>>('drainPoints');
+      if (raw == null || raw.isEmpty) return const [];
+      return raw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
   }
 }

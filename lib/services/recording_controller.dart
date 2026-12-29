@@ -200,7 +200,8 @@ class RecordingController extends ChangeNotifier {
   void _startTimer() {
     _timer?.cancel();
     _lastClockTickAt ??= DateTime.now();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) async {
+      await _drainNativePoints();
       _syncClock();
       _checkAutoPause();
       if ((elapsedSeconds + stoppedSeconds) % 5 == 0) {
@@ -209,6 +210,34 @@ class RecordingController extends ChangeNotifier {
       _updateNotification();
       notifyListeners();
     });
+  }
+
+  Future<void> _drainNativePoints() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    if (state != RecordingState.recording &&
+        state != RecordingState.autoPaused) {
+      return;
+    }
+    final batch = await RecordingNotificationService.drainNativePoints();
+    if (batch.isEmpty) return;
+    for (final m in batch) {
+      final pos = Position(
+        latitude: (m['lat'] as num).toDouble(),
+        longitude: (m['lng'] as num).toDouble(),
+        timestamp: DateTime.fromMillisecondsSinceEpoch(
+          (m['timestampMs'] as num?)?.toInt() ??
+              DateTime.now().millisecondsSinceEpoch,
+        ),
+        accuracy: (m['accuracy'] as num?)?.toDouble() ?? 15.0,
+        altitude: (m['alt'] as num?)?.toDouble() ?? 0.0,
+        altitudeAccuracy: 0.0,
+        heading: (m['heading'] as num?)?.toDouble() ?? -1.0,
+        headingAccuracy: 0.0,
+        speed: (m['speed'] as num?)?.toDouble() ?? 0.0,
+        speedAccuracy: 0.0,
+      );
+      _onPosition(pos);
+    }
   }
 
   void _checkAutoPause() {
@@ -228,28 +257,20 @@ class RecordingController extends ChangeNotifier {
 
   void _listenPosition() {
     _positionSub?.cancel();
-    final LocationSettings locationSettings;
+    _positionSub = null;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      locationSettings = AndroidSettings(
-        accuracy: LocationAccuracy.bestForNavigation,
-        distanceFilter: 0,
-        intervalDuration: const Duration(seconds: 1),
-        // Tanpa forceLocationManager: pakai fused location provider Android
-        // yang lebih rajin mengirim titik saat layar mati/background,
-        // supaya rute berkelok tidak tercatat sebagai garis lurus.
-        foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'Kayuah sedang merekam rute',
-          notificationText:
-              'Perekaman GPS tetap berjalan saat layar mati hingga tombol Selesaikan ditekan.',
-          enableWakeLock: true,
-          setOngoing: true,
-          notificationIcon: AndroidResource(
-            name: 'ic_kayuh_notif',
-            defType: 'drawable',
-          ),
+      unawaited(
+        RecordingNotificationService.startNativeTracking(
+          title: 'Kayuah · Merekam ${mode.label}',
+          body: 'Perekaman GPS tetap berjalan saat layar mati.',
+          isPaused: false,
         ),
       );
-    } else if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      return;
+    }
+
+    final LocationSettings locationSettings;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       locationSettings = AppleSettings(
         accuracy: LocationAccuracy.bestForNavigation,
         activityType: ActivityType.fitness,
@@ -388,6 +409,7 @@ class RecordingController extends ChangeNotifier {
     _lastClockTickAt = null;
     _lapStartDistance = 0;
     _lapStartSeconds = 0;
+    unawaited(RecordingNotificationService.stopNativeTracking());
     unawaited(RecordingNotificationService.cancel());
     unawaited(_clearPersistedSession());
     notifyListeners();
@@ -410,6 +432,7 @@ class RecordingController extends ChangeNotifier {
     lastAnnouncement = null;
     _lastPosition = null;
     _autoPausePosition = null;
+    unawaited(RecordingNotificationService.stopNativeTracking());
     unawaited(RecordingNotificationService.cancel());
     unawaited(_clearPersistedSession());
     notifyListeners();
