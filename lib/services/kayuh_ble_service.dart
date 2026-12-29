@@ -29,6 +29,7 @@ class KayuhBleService extends ChangeNotifier {
   double? lng;
   double speedKmh = 0;
   int deviceRecState = 0; // 0=idle, 1=recording, 2=paused
+  DateTime? connectedAt;
 
   BluetoothDevice? _device;
   BluetoothCharacteristic? _telemetryChar;
@@ -185,6 +186,7 @@ class KayuhBleService extends ChangeNotifier {
     });
 
     status = KayuhBleStatus.connected;
+    connectedAt = DateTime.now();
     errorMessage = null;
     notifyListeners();
   }

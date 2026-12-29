@@ -64,6 +64,10 @@ class RecordingController extends ChangeNotifier {
   StreamSubscription<Position>? _positionSub;
   Position? _lastPosition;
   Position? _autoPausePosition;
+
+  /// True bila ada titik rute yang dicatat selama auto-pause berjalan,
+  /// supaya jarak dari posisi awal pause tidak dihitung lagi saat lanjut.
+  bool _recordedPointDuringAutoPause = false;
   double _lapStartDistance = 0;
   int _lapStartSeconds = 0;
   double _nextVoiceAtMeters = 1000;
@@ -177,6 +181,7 @@ class RecordingController extends ChangeNotifier {
     lastAnnouncement = null;
     _lastPosition = null;
     _autoPausePosition = null;
+    _recordedPointDuringAutoPause = false;
     _lapStartDistance = 0;
     _lapStartSeconds = 0;
     _nextVoiceAtMeters = voiceIntervalMeters.toDouble();
@@ -217,6 +222,7 @@ class RecordingController extends ChangeNotifier {
       state = RecordingState.autoPaused;
       currentSpeedKmh = 0;
       _autoPausePosition = currentPosition;
+      _recordedPointDuringAutoPause = false;
     }
   }
 
@@ -228,7 +234,9 @@ class RecordingController extends ChangeNotifier {
         accuracy: LocationAccuracy.bestForNavigation,
         distanceFilter: 0,
         intervalDuration: const Duration(seconds: 1),
-        forceLocationManager: true,
+        // Tanpa forceLocationManager: pakai fused location provider Android
+        // yang lebih rajin mengirim titik saat layar mati/background,
+        // supaya rute berkelok tidak tercatat sebagai garis lurus.
         foregroundNotificationConfig: const ForegroundNotificationConfig(
           notificationTitle: 'Kayuah sedang merekam rute',
           notificationText:
@@ -236,8 +244,8 @@ class RecordingController extends ChangeNotifier {
           enableWakeLock: true,
           setOngoing: true,
           notificationIcon: AndroidResource(
-            name: 'ic_launcher',
-            defType: 'mipmap',
+            name: 'ic_kayuh_notif',
+            defType: 'drawable',
           ),
         ),
       );

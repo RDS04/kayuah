@@ -3,6 +3,7 @@ const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 const mysql = require('mysql2/promise');
+const bcrypt = require('bcryptjs');
 
 const envPath = path.join(__dirname, '.env');
 if (fs.existsSync(envPath)) {
@@ -33,6 +34,7 @@ const DB_CONFIG = {
 };
 
 let pool;
+let passwordColumn = 'password_hash';
 
 async function exchangeGoogleCodeAndUpsert(code, redirectUri) {
   const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -78,7 +80,7 @@ async function exchangeGoogleCodeAndUpsert(code, redirectUri) {
 
   const randomHash = hashPassword(crypto.randomBytes(24).toString('hex'));
   const [result] = await pool.query(
-    'INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)',
+    `INSERT INTO users (name, email, ${passwordColumn}) VALUES (?, ?, ?)`,
     [name, email, randomHash]
   );
   return { id: result.insertId, name, email };
@@ -116,6 +118,13 @@ async function initDatabase() {
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  const [userCols] = await pool.query('SHOW COLUMNS FROM users');
+  const colNames = new Set(userCols.map((c) => c.Field));
+  if (colNames.has('password') && !colNames.has('password_hash')) {
+    passwordColumn = 'password';
+  } else {
+    passwordColumn = 'password_hash';
+  }
   await pool.query(`
     CREATE TABLE IF NOT EXISTS activities (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -168,6 +177,20 @@ async function initDatabase() {
         ON DELETE CASCADE
     )
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_messages (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id BIGINT UNSIGNED NOT NULL,
+      type VARCHAR(40) NOT NULL DEFAULT 'info',
+      title VARCHAR(180) NOT NULL,
+      body TEXT NOT NULL,
+      is_read TINYINT(1) NOT NULL DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT fk_messages_user
+        FOREIGN KEY (user_id) REFERENCES users(id)
+        ON DELETE CASCADE
+    )
+  `);
   console.log(`Terhubung ke MySQL database '${DB_CONFIG.database}'.`);
 }
 
@@ -178,7 +201,12 @@ function hashPassword(password) {
 }
 
 function verifyPassword(password, storedHash) {
-  const [salt, keyHex] = String(storedHash).split(':');
+  const raw = String(storedHash || '');
+  if (raw.startsWith('$2a$') || raw.startsWith('$2b$') || raw.startsWith('$2y$')) {
+    const normalized = raw.replace(/^\$2y\$/, '$2a$');
+    return bcrypt.compareSync(password, normalized);
+  }
+  const [salt, keyHex] = raw.split(':');
   if (!salt || !keyHex) return false;
   const keyBuf = Buffer.from(keyHex, 'hex');
   const derivedBuf = crypto.scryptSync(password, salt, 64);
@@ -253,7 +281,7 @@ const server = http.createServer(async (req, res) => {
 
       const passwordHash = hashPassword(password);
       const [result] = await pool.query(
-        'INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)',
+        `INSERT INTO users (name, email, ${passwordColumn}) VALUES (?, ?, ?)`,
         [name, email, passwordHash]
       );
 
@@ -276,7 +304,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const [rows] = await pool.query(
-        'SELECT id, name, email, password_hash FROM users WHERE email = ? LIMIT 1',
+        `SELECT id, name, email, ${passwordColumn} AS password_hash FROM users WHERE email = ? LIMIT 1`,
         [email]
       );
       if (rows.length === 0 || !verifyPassword(password, rows[0].password_hash)) {
@@ -408,6 +436,19 @@ const server = http.createServer(async (req, res) => {
           String(body.pointsJson || '[]'),
         ]
       );
+
+      const kmText = (Number(body.distanceMeters || 0) / 1000).toFixed(2);
+      const actTitle = String(body.title || 'Aktivitas');
+      const sportType = String(body.sportType || 'Sepeda');
+      await pool.query(
+        'INSERT INTO user_messages (user_id, type, title, body) VALUES (?, ?, ?, ?)',
+        [
+          userId,
+          'activity',
+          `Pencapaian ${sportType}: ${actTitle}`,
+          `Jarak ${kmText} km dengan kecepatan rata-rata ${Number(body.avgSpeedKmh || 0).toFixed(1)} km/j.`,
+        ]
+      );
       return sendJson(res, 201, { ok: true, id: result.insertId });
     }
 
@@ -496,10 +537,26 @@ const server = http.createServer(async (req, res) => {
         [userId, userId]
       );
 
+      const [followersRows] = await pool.query(
+        `SELECT u.id, u.name, u.email, uf.created_at AS followed_at
+         FROM user_follows uf
+         JOIN users u ON u.id = uf.follower_id
+         WHERE uf.following_id = ?
+         ORDER BY uf.created_at DESC
+         LIMIT 30`,
+        [userId]
+      );
+
       return sendJson(res, 200, {
         ok: true,
         followingCount: Number(followingCount || 0),
         followersCount: Number(followersCount || 0),
+        followers: followersRows.map((f) => ({
+          id: Number(f.id),
+          name: f.name,
+          email: f.email,
+          followedAt: f.followed_at ? new Date(f.followed_at).toISOString() : null,
+        })),
         users: otherUsers.map((u) => ({
           id: Number(u.id),
           name: u.name,
@@ -538,6 +595,21 @@ const server = http.createServer(async (req, res) => {
           [followerId, followingId]
         );
         isFollowing = true;
+        const [followerRows] = await pool.query(
+          'SELECT name, email FROM users WHERE id = ? LIMIT 1',
+          [followerId]
+        );
+        const followerName = followerRows[0]?.name || 'Pengguna Kayuah';
+        const followerEmail = followerRows[0]?.email || '';
+        await pool.query(
+          'INSERT INTO user_messages (user_id, type, title, body) VALUES (?, ?, ?, ?)',
+          [
+            followingId,
+            'follow',
+            `${followerName} mengikuti akunmu`,
+            `${followerName}${followerEmail ? ` (${followerEmail})` : ''} mulai mengikuti akun KAYUAH kamu.`,
+          ]
+        );
       }
 
       const [[{ cnt: followingCount }]] = await pool.query(
@@ -555,6 +627,63 @@ const server = http.createServer(async (req, res) => {
         followingCount: Number(followingCount || 0),
         followersCount: Number(followersCount || 0),
       });
+    }
+
+    if (req.method === 'GET' && parsedUrl.pathname === '/api/messages') {
+      const userId = Number(parsedUrl.searchParams.get('userId') || 0);
+      if (!userId) {
+        return sendJson(res, 200, { ok: true, unreadCount: 0, messages: [] });
+      }
+      const [rows] = await pool.query(
+        `SELECT id, user_id, type, title, body, is_read, created_at
+         FROM user_messages
+         WHERE user_id = ?
+         ORDER BY created_at DESC, id DESC
+         LIMIT 100`,
+        [userId]
+      );
+      const unreadCount = rows.filter((r) => !r.is_read).length;
+      return sendJson(res, 200, {
+        ok: true,
+        unreadCount,
+        messages: rows.map((r) => ({
+          id: Number(r.id),
+          userId: Number(r.user_id),
+          type: r.type,
+          title: r.title,
+          body: r.body,
+          isRead: Boolean(r.is_read),
+          createdAt: r.created_at ? new Date(r.created_at).toISOString() : null,
+        })),
+      });
+    }
+
+    if (req.method === 'POST' && parsedUrl.pathname === '/api/messages') {
+      const body = await readJsonBody(req);
+      const userId = Number(body.userId || 0);
+      const type = String(body.type || 'info').trim();
+      const title = String(body.title || '').trim();
+      const msgBody = String(body.body || '').trim();
+      if (!userId || !title) {
+        return sendJson(res, 400, { ok: false, message: 'userId dan title wajib diisi.' });
+      }
+      const [result] = await pool.query(
+        'INSERT INTO user_messages (user_id, type, title, body) VALUES (?, ?, ?, ?)',
+        [userId, type, title, msgBody]
+      );
+      return sendJson(res, 201, { ok: true, id: result.insertId });
+    }
+
+    if (req.method === 'POST' && parsedUrl.pathname === '/api/messages/read') {
+      const body = await readJsonBody(req);
+      const userId = Number(body.userId || 0);
+      if (userId > 0) {
+        await pool.query(
+          'UPDATE user_messages SET is_read = 1 WHERE user_id = ? AND is_read = 0',
+          [userId]
+        );
+      }
+      return sendJson(res, 200, { ok: true });
     }
 
     return sendJson(res, 404, { ok: false, message: 'Endpoint tidak ditemukan' });
@@ -611,7 +740,7 @@ async function exchangeGoogleCodeAndUpsert(code, redirectUri) {
 
   const randomHash = hashPassword(crypto.randomBytes(24).toString('hex'));
   const [result] = await pool.query(
-    'INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)',
+    `INSERT INTO users (name, email, ${passwordColumn}) VALUES (?, ?, ?)`,
     [name, email, randomHash]
   );
   return { id: result.insertId, name, email };

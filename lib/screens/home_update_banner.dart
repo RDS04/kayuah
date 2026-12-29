@@ -10,105 +10,144 @@ extension _HomeUpdateBanner on HomeScreenState {
         if (update == null || updater.dismissedBanner) {
           return const SizedBox.shrink();
         }
+
+        final title = updater.downloading
+            ? 'Mengunduh pembaruan'
+            : 'Pembaruan tersedia · v${update.version}';
+        final description = updater.errorMessage ??
+            (updater.downloading
+                ? 'Mengunduh APK KAYUAH terbaru (${(updater.downloadProgress * 100).round()}%)…'
+                : update.notes);
+
         return Container(
-          margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          padding: const EdgeInsets.all(14),
+          margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+          padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
           decoration: BoxDecoration(
-            color: const Color(0xFF141916),
-            borderRadius: BorderRadius.circular(16),
+            color: AppColors.asphalt,
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: AppColors.signOrange.withValues(alpha: 0.45),
+              color: Colors.white.withValues(alpha: 0.08),
             ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.asphalt.withValues(alpha: 0.16),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.system_update_rounded,
-                    color: AppColors.signOrangeSoft,
-                    size: 20,
+              Transform.rotate(
+                angle: 0.7853981633974483,
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: AppColors.signOrange,
+                    borderRadius: BorderRadius.circular(7),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Update Tersedia · v${update.version}',
+                  child: Transform.rotate(
+                    angle: -0.7853981633974483,
+                    child: const Icon(
+                      Icons.download_rounded,
+                      color: Colors.white,
+                      size: 19,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 14.5,
+                        fontSize: 15,
                         fontWeight: FontWeight.w800,
+                        height: 1.2,
                       ),
                     ),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    onPressed: updater.downloading
-                        ? null
-                        : updater.dismissBanner,
-                    icon: const Icon(
-                      Icons.close,
-                      color: Colors.white60,
-                      size: 18,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                update.notes,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.72),
-                  fontSize: 12.5,
-                ),
-              ),
-              if (updater.downloading) ...[
-                const SizedBox(height: 10),
-                LinearProgressIndicator(
-                  value: updater.downloadProgress > 0
-                      ? updater.downloadProgress
-                      : null,
-                  color: AppColors.signOrange,
-                  backgroundColor: Colors.white.withValues(alpha: 0.14),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Mengunduh pembaruan ${(updater.downloadProgress * 100).round()}%…',
-                  style: const TextStyle(
-                    color: AppColors.signOrangeSoft,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ] else ...[
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    FilledButton(
-                      onPressed: updater.downloadAndInstallUpdate,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.signOrange,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
+                    const SizedBox(height: 5),
+                    Text(
+                      description,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.76),
+                        fontSize: 12.5,
+                        height: 1.35,
                       ),
-                      child: const Text('Update Sekarang'),
                     ),
-                    const SizedBox(width: 8),
-                    TextButton(
-                      onPressed: updater.dismissBanner,
-                      child: const Text(
-                        'Nanti',
-                        style: TextStyle(color: Colors.white70),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: updater.downloading
+                            ? (updater.downloadProgress > 0
+                                ? updater.downloadProgress
+                                : null)
+                            : 1.0,
+                        minHeight: 5,
+                        color: AppColors.signOrange,
+                        backgroundColor: Colors.white.withValues(alpha: 0.14),
                       ),
                     ),
                   ],
                 ),
-              ],
+              ),
+              const SizedBox(width: 12),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FilledButton(
+                    onPressed: updater.downloading
+                        ? null
+                        : updater.downloadAndInstallUpdate,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.signOrange,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor:
+                          AppColors.signOrange.withValues(alpha: 0.55),
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 11,
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    child: Text(updater.downloading ? 'Mengunduh' : 'Update'),
+                  ),
+                  TextButton(
+                    onPressed:
+                        updater.downloading ? null : updater.dismissBanner,
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Nanti',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         );

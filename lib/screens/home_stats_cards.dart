@@ -7,9 +7,18 @@ extension _HomeStatsCards on HomeScreenState {
   }) {
     final settings = widget.settings;
     final scheme = Theme.of(context).colorScheme;
+    final isTodaySelected = isSameDay(_selectedDay, DateTime.now());
+    final demoActive = _demoTargetReached && isTodaySelected;
+    final effectiveCalories =
+        demoActive && selectedStat.calories < settings.dailyCalorieTarget
+            ? settings.dailyCalorieTarget.toDouble()
+            : selectedStat.calories;
+    final targetReached = !selectedIsFuture &&
+        settings.dailyCalorieTarget > 0 &&
+        effectiveCalories >= settings.dailyCalorieTarget;
     final calorieFraction = settings.dailyCalorieTarget <= 0
         ? 0.0
-        : selectedStat.calories / settings.dailyCalorieTarget;
+        : effectiveCalories / settings.dailyCalorieTarget;
     final stepsFraction = settings.stepsTarget <= 0
         ? 0.0
         : selectedStat.steps / settings.stepsTarget;
@@ -17,7 +26,7 @@ extension _HomeStatsCards on HomeScreenState {
         ? 0.0
         : selectedStat.activeMinutes / settings.activeMinutesTarget;
     final snackCount =
-        selectedIsFuture ? 0 : (selectedStat.calories / 150).floor();
+        selectedIsFuture ? 0 : (effectiveCalories / 150).floor();
     final activeHours = (selectedStat.activeMinutes / 60).floor();
 
     return Container(
@@ -65,6 +74,38 @@ extension _HomeStatsCards on HomeScreenState {
             ],
           ),
           const SizedBox(height: 6),
+          if (targetReached)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: AppColors.forest.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.forest.withValues(alpha: 0.35),
+                ),
+              ),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.emoji_events_rounded,
+                    color: AppColors.forest,
+                    size: 18,
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Target kalori hari ini tercapai',
+                      style: TextStyle(
+                        color: AppColors.forest,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Center(
             child: SizedBox(
               width: 260,
@@ -167,7 +208,7 @@ extension _HomeStatsCards on HomeScreenState {
                         label: 'Kalori',
                         value: selectedIsFuture
                             ? '0'
-                            : formatNumber(selectedStat.calories),
+                            : formatNumber(effectiveCalories),
                         target:
                             '/${formatNumber(settings.dailyCalorieTarget)} kcal',
                         onTap: () => _openTargetSettings(TargetSection.kalori),
@@ -246,6 +287,65 @@ extension _HomeStatsCards on HomeScreenState {
               for (var i = 0; i < _weekStats.length; i++)
                 Expanded(child: _dayRing(_weekStats[i])),
             ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: scheme.outlineVariant.withValues(alpha: 0.5),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'TOMBOL CONTOH ANIMASI TARGET',
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.0,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _triggerDemoTargetReached,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.signOrange,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          textStyle: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        child: const Text('Capai target hari ini'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _replayTargetAnimation,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          textStyle: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        child: const Text('Putar ulang animasi'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),

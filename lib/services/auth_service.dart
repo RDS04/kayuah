@@ -347,4 +347,69 @@ class AuthService {
       return null;
     }
   }
+
+  /// Ambil daftar pesan notifikasi akun dari MySQL (`kayuah.user_messages`).
+  Future<Map<String, dynamic>?> fetchMessages({
+    required String baseUrl,
+    required int userId,
+  }) async {
+    if (userId <= 0) return null;
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$cleanBase/api/messages?userId=$userId');
+    try {
+      final response = await http.get(uri).timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (data['ok'] != true) return null;
+      return data;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Simpan satu pesan aktivitas/notifikasi ke MySQL (`kayuah.user_messages`).
+  Future<void> saveMessage({
+    required String baseUrl,
+    required int userId,
+    required String type,
+    required String title,
+    required String body,
+  }) async {
+    if (userId <= 0) return;
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$cleanBase/api/messages');
+    try {
+      await http
+          .post(
+            uri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'userId': userId,
+              'type': type,
+              'title': title,
+              'body': body,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {}
+  }
+
+  /// Tandai semua pesan sudah dibaca di MySQL (`kayuah.user_messages`).
+  Future<void> markMessagesRead({
+    required String baseUrl,
+    required int userId,
+  }) async {
+    if (userId <= 0) return;
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$cleanBase/api/messages/read');
+    try {
+      await http
+          .post(
+            uri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'userId': userId}),
+          )
+          .timeout(const Duration(seconds: 6));
+    } catch (_) {}
+  }
 }

@@ -9,6 +9,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Build
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -27,6 +29,17 @@ class RecordingNotificationHelper(private val activity: Activity) {
 
     private val manager: NotificationManager =
         activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    private val largeLogoBitmap: Bitmap? by lazy {
+        val drawable = ContextCompat.getDrawable(activity, R.drawable.ic_launcher_foreground)
+            ?: return@lazy null
+        val size = 128
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(canvas)
+        bitmap
+    }
 
     fun requestPermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -62,13 +75,16 @@ class RecordingNotificationHelper(private val activity: Activity) {
         builder
             .setContentTitle(title)
             .setContentText(body)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_kayuh_notif)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(pendingIntent)
 
+        largeLogoBitmap?.let { builder.setLargeIcon(it) }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             builder
+                .setColor(0xFFD94F1E.toInt())
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setCategory(Notification.CATEGORY_WORKOUT)
         }

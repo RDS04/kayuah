@@ -4,17 +4,21 @@ import 'dart:math' as math;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/activity.dart';
 import '../models/activity_mode.dart';
 import '../services/app_update_service.dart';
+import '../services/auth_service.dart';
 import '../services/database_helper.dart';
+import '../services/kayuh_ble_service.dart';
 import '../services/offline_tile_provider.dart';
 import '../services/settings_service.dart';
 import '../services/social_service.dart';
 import '../services/weather_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/animasi_target_tercapai.dart';
 import '../widgets/kayuh_widgets.dart';
 import '../widgets/target_weight_sheet.dart';
 import 'activity_detail_screen.dart';
@@ -53,11 +57,17 @@ class HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
   List<ActivityModel> _activities = [];
   List<DailyStat> _weekStats = [];
+  List<FollowerNotification> _followers = [];
+  List<StoredMessage> _storedMessages = [];
+  DateTime? _lastRecordedBleConnect;
   DateTime _selectedDay = dateOnly(DateTime.now());
   bool _loading = true;
   bool _perangkatTerhubung = false;
+  bool _demoTargetReached = false;
   final Set<int> _likedIds = <int>{};
   late final AnimationController _healthSweepController;
+
+  static const String _targetAnimDateKey = 'kayuah_target_anim_date_v1';
 
   WeatherInfo? _weather;
   bool _weatherLoading = true;
@@ -72,12 +82,53 @@ class HomeScreenState extends State<HomeScreen>
     );
     reload();
     _loadWeather();
+    KayuhBleService.instance.addListener(_onBleChanged);
     unawaited(SocialService.instance.load());
     unawaited(AppUpdateService.instance.checkForUpdate(silent: true));
   }
 
+  void _onBleChanged() {
+    final ble = KayuhBleService.instance;
+    if (ble.isConnected &&
+        ble.connectedAt != null &&
+        ble.connectedAt != _lastRecordedBleConnect) {
+      _lastRecordedBleConnect = ble.connectedAt;
+      final t = ble.connectedAt!;
+      final hh = t.hour.toString().padLeft(2, '0');
+      final mm = t.minute.toString().padLeft(2, '0');
+      final title = 'Perangkat ${ble.deviceName} Terhubung';
+      final body =
+          'Terhubung pada jam $hh:$mm. Baterai ${ble.batteryPercent ?? 100}% · Sinyal ${ble.rssiDbm ?? '-'} dBm.';
+      unawaited(DatabaseHelper.instance.insertMessage(
+        type: 'device_connected',
+        title: title,
+        body: body,
+        createdAt: t,
+      ));
+      if (widget.settings.userId > 0) {
+        unawaited(const AuthService().saveMessage(
+          baseUrl: widget.settings.apiBaseUrl,
+          userId: widget.settings.userId,
+          type: 'device_connected',
+          title: title,
+          body: body,
+        ));
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.settings.dailyCalorieTarget !=
+        widget.settings.dailyCalorieTarget) {
+      unawaited(_checkDailyCalorieCelebration());
+    }
+  }
+
   @override
   void dispose() {
+    KayuhBleService.instance.removeListener(_onBleChanged);
     _healthSweepController.dispose();
     super.dispose();
   }
@@ -100,14 +151,96 @@ class HomeScreenState extends State<HomeScreen>
     final results = await Future.wait([
       DatabaseHelper.instance.getAllActivities(),
       const DailyStatsService().loadWeek(DateTime.now()),
+      DatabaseHelper.instance.getMessages(),
+      if (widget.settings.userId > 0)
+        const AuthService().fetchFollowProfile(
+          baseUrl: widget.settings.apiBaseUrl,
+          userId: widget.settings.userId,
+        )
+      else
+        Future<Map<String, dynamic>?>.value(null),
+      if (widget.settings.userId > 0)
+        const AuthService().fetchMessages(
+          baseUrl: widget.settings.apiBaseUrl,
+          userId: widget.settings.userId,
+        )
+      else
+        Future<Map<String, dynamic>?>.value(null),
     ]);
     if (!mounted) return;
+    final localMsgs = results[2] as List<Map<String, dynamic>>;
+    final followData = results[3] as Map<String, dynamic>?;
+    final msgData = results[4] as Map<String, dynamic>?;
+    final rawFollowers = (followData?['followers'] as List?) ?? const [];
+    final rawRemoteMsgs = (msgData?['messages'] as List?) ?? const [];
     setState(() {
       _activities = results[0] as List<ActivityModel>;
       _weekStats = results[1] as List<DailyStat>;
+      _followers = rawFollowers
+          .map((e) =>
+              FollowerNotification.fromMap(Map<String, dynamic>.from(e as Map)))
+          .toList();
+      _storedMessages = rawRemoteMsgs.isNotEmpty
+          ? rawRemoteMsgs
+              .map((e) =>
+                  StoredMessage.fromMap(Map<String, dynamic>.from(e as Map)))
+              .toList()
+          : localMsgs.map(StoredMessage.fromMap).toList();
       _loading = false;
     });
     _healthSweepController.forward(from: 0);
+    unawaited(_checkDailyCalorieCelebration());
+  }
+
+  /// Putar animasi sekali per hari tepat saat kalori hari ini mencapai target.
+  Future<void> _checkDailyCalorieCelebration() async {
+    final target = widget.settings.dailyCalorieTarget;
+    if (target <= 0 || _weekStats.isEmpty) return;
+    final today = dateOnly(DateTime.now());
+    final todayStat = _statFor(today);
+    if (todayStat.calories < target) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final todayKey = '${today.year}-${today.month}-${today.day}';
+    if (prefs.getString(_targetAnimDateKey) == todayKey) return;
+    await prefs.setString(_targetAnimDateKey, todayKey);
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      KayuahAnimasiTarget.tampilkan(
+        context,
+        kalori: todayStat.calories.round(),
+        target: target,
+      );
+    });
+  }
+
+  Future<void> _triggerDemoTargetReached() async {
+    setState(() {
+      _selectedDay = dateOnly(DateTime.now());
+      _demoTargetReached = true;
+    });
+    _healthSweepController.forward(from: 0);
+    final target = widget.settings.dailyCalorieTarget;
+    final todayCal = _statFor(dateOnly(DateTime.now())).calories.round();
+    final shownCal = todayCal >= target ? todayCal : target;
+    await KayuahAnimasiTarget.tampilkan(
+      context,
+      kalori: shownCal,
+      target: target,
+    );
+  }
+
+  Future<void> _replayTargetAnimation() async {
+    final target = widget.settings.dailyCalorieTarget;
+    final selectedCal = _statFor(_selectedDay).calories.round();
+    final shownCal =
+        (_demoTargetReached || selectedCal >= target) ? (selectedCal >= target ? selectedCal : target) : target;
+    await KayuahAnimasiTarget.tampilkan(
+      context,
+      kalori: shownCal,
+      target: target,
+    );
   }
 
   Future<void> _loadWeather() async {
@@ -212,16 +345,23 @@ class HomeScreenState extends State<HomeScreen>
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: KayuhMessageButton(
-              hasUnread: _activities.isNotEmpty,
-              onTap: () {
-                Navigator.of(context).push(
+              unreadCount: _storedMessages.isNotEmpty
+                  ? _storedMessages.where((m) => !m.isRead).length
+                  : (_activities.length + _followers.length),
+              onTap: () async {
+                await Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => MessagesScreen(
                       activities: _activities,
                       userName: widget.settings.userName,
+                      followers: _followers,
+                      storedMessages: _storedMessages,
+                      userId: widget.settings.userId,
+                      apiBaseUrl: widget.settings.apiBaseUrl,
                     ),
                   ),
                 );
+                if (mounted) unawaited(reload());
               },
             ),
           ),

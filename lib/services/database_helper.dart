@@ -20,11 +20,12 @@ class DatabaseHelper {
     final dir = await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'kayuh.db'),
-      version: 4,
+      version: 5,
       onCreate: (db, version) async {
         await _createActivitiesTable(db);
         await _createMetaTable(db);
         await _createMapTilesTable(db);
+        await _createMessagesTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         // Migrasi aman dari versi lama: tambah kolom baru tanpa menghapus
@@ -52,6 +53,9 @@ class DatabaseHelper {
         }
         if (oldVersion < 4) {
           await _createMapTilesTable(db);
+        }
+        if (oldVersion < 5) {
+          await _createMessagesTable(db);
         }
       },
     );
@@ -102,6 +106,20 @@ class DatabaseHelper {
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_map_tiles_area ON map_tiles(area_id)',
     );
+  }
+
+  Future<void> _createMessagesTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL DEFAULT 0,
+        type TEXT NOT NULL DEFAULT 'info',
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        isRead INTEGER NOT NULL DEFAULT 0,
+        createdAt TEXT NOT NULL
+      )
+    ''');
   }
 
   Future<void> _addColumnIfMissing(
@@ -209,5 +227,47 @@ class DatabaseHelper {
     if (kIsWeb) return;
     final db = await database;
     await db.delete('map_tiles', where: 'area_id = ?', whereArgs: [areaId]);
+  }
+
+  Future<int> insertMessage({
+    required String type,
+    required String title,
+    required String body,
+    bool isRead = false,
+    DateTime? createdAt,
+  }) async {
+    if (kIsWeb) return 0;
+    final db = await database;
+    return db.insert('messages', {
+      'userId': activeUserId,
+      'type': type,
+      'title': title,
+      'body': body,
+      'isRead': isRead ? 1 : 0,
+      'createdAt': (createdAt ?? DateTime.now()).toIso8601String(),
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getMessages() async {
+    if (kIsWeb) return const [];
+    final db = await database;
+    return db.query(
+      'messages',
+      where: 'userId = ?',
+      whereArgs: [activeUserId],
+      orderBy: 'createdAt DESC, id DESC',
+      limit: 100,
+    );
+  }
+
+  Future<void> markAllMessagesRead() async {
+    if (kIsWeb) return;
+    final db = await database;
+    await db.update(
+      'messages',
+      {'isRead': 1},
+      where: 'userId = ? AND isRead = 0',
+      whereArgs: [activeUserId],
+    );
   }
 }
