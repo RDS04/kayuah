@@ -22,7 +22,7 @@ extension _OfflineMapCards on _OfflineMapScreenState {
           style: const TextStyle(fontWeight: FontWeight.w900),
         ),
         subtitle: Text(
-          '${location.region}\nÂ±${formatNumber(location.baseSizeMb)} MB Â· Standar',
+          '${location.region}\n±${formatNumber(location.baseSizeMb)} MB · Standar',
         ),
         isThreeLine: true,
         trailing: progress != null
@@ -165,8 +165,8 @@ extension _OfflineMapCards on _OfflineMapScreenState {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '${_detailLevel.zoomLabel} Â· area Â±25Ã—25 km Â· '
-                  'ukuran Â±${formatNumber(location.sizeFor(_detailLevel))} MB',
+                  '${_detailLevel.zoomLabel} · area ±25×25 km · '
+                  'ukuran ±${formatNumber(location.sizeFor(_detailLevel))} MB',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w700,
@@ -186,7 +186,7 @@ extension _OfflineMapCards on _OfflineMapScreenState {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Mengunduh simulasiâ€¦ ${(progress * 100).round()}%',
+                    'Mengunduh simulasi… ${(progress * 100).round()}%',
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ] else
@@ -198,7 +198,7 @@ extension _OfflineMapCards on _OfflineMapScreenState {
                       label: Text(
                         stored
                             ? 'Perbarui area ini'
-                            : 'Unduh ${_detailLevel.label} Â· Â±${formatNumber(location.sizeFor(_detailLevel))} MB',
+                            : 'Unduh ${_detailLevel.label} · ±${formatNumber(location.sizeFor(_detailLevel))} MB',
                       ),
                     ),
                   ),
@@ -227,8 +227,8 @@ extension _OfflineMapCards on _OfflineMapScreenState {
           style: const TextStyle(fontWeight: FontWeight.w900),
         ),
         subtitle: Text(
-          '${area.detail}\n${formatNumber(area.sizeMb)} MB Â· ${formatDate(area.downloadedAt)}'
-          '${area.isSample ? ' Â· contoh' : ''}',
+          '${area.detail}\n${formatNumber(area.sizeMb)} MB · ${formatDate(area.downloadedAt)}'
+          '${area.isSample ? ' · contoh' : ''}',
         ),
         isThreeLine: true,
         trailing: TextButton.icon(

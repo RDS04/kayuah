@@ -42,7 +42,7 @@
         android:maxSdkVersion="32" />
 
     <application
-        android:label="Kayuh"
+        android:label="Kayuah"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

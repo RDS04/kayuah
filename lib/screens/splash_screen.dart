@@ -1,4 +1,4 @@
-// splash_screen.dart â€” Animasi loading Kayuah
+// splash_screen.dart — Animasi loading Kayuah
 // Urutan: tulisan KAYUAH tertidur -> digiling pesepeda sampai berdiri
 // (huruf Y dan H oranye, selebihnya hitam) -> pesepeda burnout berasap
 // lalu ngebut menghilang ke kanan -> tulisan memudar -> logo membesar

@@ -252,7 +252,7 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'image/png')],
         text:
-            '${_activity.title} Â· ${formatDistance(_activity.distanceMeters)} Â· ${formatDuration(_activity.durationSeconds)} Â· Kayuh Padang',
+            '${_activity.title} · ${formatDistance(_activity.distanceMeters)} · ${formatDuration(_activity.durationSeconds)} · Kayuh Padang',
         subject: 'Bagikan aktivitas Kayuh',
       );
     } catch (e) {
@@ -398,7 +398,7 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
             Text(
               _template.transparent
                   ? 'Template ini diekspor sebagai PNG dengan latar benar-benar transparan.'
-                  : 'PNG diekspor pada resolusi 3Ã— ukuran pratinjau.',
+                  : 'PNG diekspor pada resolusi 3× ukuran pratinjau.',
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontSize: 12,

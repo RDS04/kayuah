@@ -67,7 +67,7 @@ class _KayuhAppState extends State<KayuhApp> {
   Widget build(BuildContext context) {
     final settings = _settings;
     return MaterialApp(
-      title: 'Kayuh',
+      title: 'Kayuah',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
@@ -148,7 +148,7 @@ class _MainShellState extends State<MainShell> {
             icon: const Icon(Icons.location_off_outlined),
             title: const Text('Izin Lokasi Diperlukan'),
             content: const Text(
-              'Kayuh membutuhkan izin lokasi untuk menampilkan posisi Anda di peta dan merekam rute. Aktifkan izin lokasi di Pengaturan aplikasi.',
+              'Kayuah membutuhkan izin lokasi untuk menampilkan posisi Anda di peta dan merekam rute. Aktifkan izin lokasi di Pengaturan aplikasi.',
             ),
             actions: [
               TextButton(

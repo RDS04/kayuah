@@ -21,7 +21,7 @@ class KayuhOfflineTileProvider extends TileProvider {
 
   static final LinkedHashMap<String, Uint8List> _memCache =
       LinkedHashMap<String, Uint8List>();
-  static const int _maxMemEntries = 300;
+  static const int _maxMemEntries = 600;
   static const String _prefStyleKey = 'mapbox_cached_style_id';
   static Future<void>? _styleSyncFuture;
 

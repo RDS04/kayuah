@@ -25,10 +25,11 @@ extension _RecordMapView on _RecordScreenState {
                               duration: const Duration(milliseconds: 460),
                               curve: Curves.easeOutCubic,
                               builder: (context, tilt, child) {
+                                if (tilt <= 0.001) return child!;
                                 return Transform(
                                   alignment: Alignment.center,
                                   transform: Matrix4.identity()
-                                    ..setEntry(3, 2, 0.0015)
+                                    ..setEntry(3, 2, 0.0015 * tilt)
                                     ..rotateX(-0.56 * tilt),
                                   child: Transform.scale(
                                     scale: 1.0 + 0.58 * tilt,
@@ -36,7 +37,8 @@ extension _RecordMapView on _RecordScreenState {
                                   ),
                                 );
                               },
-                              child: FlutterMap(
+                              child: RepaintBoundary(
+                                child: FlutterMap(
                                   mapController: _mapController,
                                   options: MapOptions(
                                     initialCenter: _currentLatLng,
@@ -55,7 +57,7 @@ extension _RecordMapView on _RecordScreenState {
                                     onPositionChanged: (camera, hasGesture) {
                                       if ((camera.rotation - _mapRotation)
                                               .abs() >
-                                          0.5) {
+                                          2.0) {
                                         _updateState(
                                             () => _mapRotation = camera.rotation);
                                       }
@@ -74,6 +76,8 @@ extension _RecordMapView on _RecordScreenState {
                                           : MapboxConfig.streetsTileUrl,
                                       userAgentPackageName: 'com.kayuh.kayuh',
                                       tileProvider: KayuhOfflineTileProvider.instance,
+                                      panBuffer: 1,
+                                      keepBuffer: 2,
                                     ),
                                     CircleLayer(
                                       circles: [
@@ -215,6 +219,7 @@ extension _RecordMapView on _RecordScreenState {
                                     ),
                                   ],
                                 ),
+                              ),
                               ),
                             ),
                           ),

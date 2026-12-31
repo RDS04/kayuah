@@ -111,6 +111,8 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
               : MapboxConfig.streetsTileUrl,
           userAgentPackageName: 'com.kayuh.kayuh',
           tileProvider: KayuhOfflineTileProvider.instance,
+          panBuffer: 1,
+          keepBuffer: 2,
         ),
         if (route.length > 1)
           PolylineLayer(
@@ -237,7 +239,7 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
               ),
             );
           },
-          child: map,
+          child: RepaintBoundary(child: map),
         ),
       ),
     );

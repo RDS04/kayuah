@@ -11,10 +11,12 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.HandlerThread
 import android.os.IBinder
-import android.os.Looper
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
+import org.json.JSONObject
+import java.io.File
 
 class KayuhTrackingService : Service(), LocationListener {
     companion object {
@@ -24,28 +26,76 @@ class KayuhTrackingService : Service(), LocationListener {
         const val EXTRA_TITLE = "title"
         const val EXTRA_BODY = "body"
         const val EXTRA_PAUSED = "isPaused"
+        private const val TRACK_FILE = "kayuh_active_track.jsonl"
 
         private val bufferLock = Any()
         private val pendingPoints = mutableListOf<Map<String, Any>>()
 
-        fun drainPoints(): List<Map<String, Any>> {
+        private fun trackFile(context: Context): File = File(context.filesDir, TRACK_FILE)
+
+        private fun appendPointToDisk(context: Context, map: Map<String, Any>) {
+            try {
+                val json = JSONObject(map).toString()
+                trackFile(context).appendText("$json\n")
+            } catch (_: Exception) {}
+        }
+
+        private fun loadPointsFromDiskLocked(context: Context) {
+            try {
+                val f = trackFile(context)
+                if (!f.exists()) return
+                val lines = f.readLines()
+                if (lines.isEmpty()) return
+                val loaded = mutableListOf<Map<String, Any>>()
+                for (line in lines) {
+                    if (line.isBlank()) continue
+                    val obj = JSONObject(line)
+                    loaded.add(
+                        mapOf(
+                            "lat" to obj.optDouble("lat", 0.0),
+                            "lng" to obj.optDouble("lng", 0.0),
+                            "alt" to obj.optDouble("alt", 0.0),
+                            "speed" to obj.optDouble("speed", 0.0),
+                            "accuracy" to obj.optDouble("accuracy", 15.0),
+                            "heading" to obj.optDouble("heading", -1.0),
+                            "timestampMs" to obj.optLong("timestampMs", 0L),
+                        ),
+                    )
+                }
+                if (loaded.isNotEmpty() && pendingPoints.isEmpty()) {
+                    pendingPoints.addAll(loaded)
+                }
+            } catch (_: Exception) {}
+        }
+
+        fun drainPoints(context: Context? = null): List<Map<String, Any>> {
             synchronized(bufferLock) {
+                if (pendingPoints.isEmpty() && context != null) {
+                    loadPointsFromDiskLocked(context)
+                }
                 if (pendingPoints.isEmpty()) return emptyList()
                 val copy = pendingPoints.toList()
                 pendingPoints.clear()
+                try {
+                    context?.let { trackFile(it).delete() }
+                } catch (_: Exception) {}
                 return copy
             }
         }
 
-        fun clearPoints() {
+        fun clearPoints(context: Context? = null) {
             synchronized(bufferLock) {
                 pendingPoints.clear()
+                try {
+                    context?.let { trackFile(it).delete() }
+                } catch (_: Exception) {}
             }
         }
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var locationManager: LocationManager? = null
+    private var gpsThread: HandlerThread? = null
     private var listening = false
     private var lastGpsFixMs = 0L
 
@@ -109,6 +159,10 @@ class KayuhTrackingService : Service(), LocationListener {
 
         val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
         locationManager = lm
+        if (gpsThread == null || gpsThread?.isAlive != true) {
+            gpsThread = HandlerThread("KayuhGpsThread").apply { start() }
+        }
+        val looper = gpsThread!!.looper
         listening = true
 
         try {
@@ -118,7 +172,7 @@ class KayuhTrackingService : Service(), LocationListener {
                     1000L,
                     0f,
                     this,
-                    Looper.getMainLooper(),
+                    looper,
                 )
             }
         } catch (_: Exception) {}
@@ -127,12 +181,22 @@ class KayuhTrackingService : Service(), LocationListener {
             if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 lm.requestLocationUpdates(
                     LocationManager.NETWORK_PROVIDER,
-                    3000L,
-                    3f,
+                    2000L,
+                    0f,
                     this,
-                    Looper.getMainLooper(),
+                    looper,
                 )
             }
+        } catch (_: Exception) {}
+
+        try {
+            lm.requestLocationUpdates(
+                LocationManager.PASSIVE_PROVIDER,
+                1000L,
+                0f,
+                this,
+                looper,
+            )
         } catch (_: Exception) {}
     }
 
@@ -142,6 +206,10 @@ class KayuhTrackingService : Service(), LocationListener {
             locationManager?.removeUpdates(this)
         } catch (_: Exception) {}
         locationManager = null
+        try {
+            gpsThread?.quitSafely()
+        } catch (_: Exception) {}
+        gpsThread = null
         try {
             if (wakeLock?.isHeld == true) {
                 wakeLock?.release()
@@ -166,9 +234,14 @@ class KayuhTrackingService : Service(), LocationListener {
         if (location.provider == LocationManager.GPS_PROVIDER) {
             lastGpsFixMs = now
         } else {
-            // Abaikan titik jaringan jika GPS satelit aktif dalam 8 detik terakhir
-            // atau akurasi jaringan terlalu kasar.
-            if (now - lastGpsFixMs < 8000L || location.accuracy > 45f) return
+            val sinceGps = now - lastGpsFixMs
+            // Saat GPS satelit aktif dalam 5 detik terakhir, abaikan titik jaringan
+            // agar jalur tidak melompat. Jika GPS terputus (layar mati / dalam saku /
+            // di kendaraan), tetap terima titik jaringan/pasif hingga akurasi 120 m
+            // supaya jalur tetap mengikuti belokan dan tidak menjadi garis lurus.
+            if (sinceGps < 5000L) return
+            val maxNetAcc = if (sinceGps >= 10000L) 120f else 65f
+            if (location.accuracy > maxNetAcc) return
         }
 
         val speedMs = if (location.hasSpeed()) location.speed.toDouble() else 0.0
@@ -191,6 +264,7 @@ class KayuhTrackingService : Service(), LocationListener {
                 pendingPoints.removeAt(0)
             }
             pendingPoints.add(map)
+            appendPointToDisk(this, map)
         }
     }
 

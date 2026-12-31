@@ -269,8 +269,8 @@ class _RecordScreenState extends State<RecordScreen>
   Future<void> _confirmFinish() async {
     final c = _controller;
     final energy = c.mode.isVehicle
-        ? 'Estimasi BBM Â±${formatDecimal(c.fuelLiters, digits: 2)} liter'
-        : 'Kalori Â±${formatNumber(c.calories)} kkal';
+        ? 'Estimasi BBM ±${formatDecimal(c.fuelLiters, digits: 2)} liter'
+        : 'Kalori ±${formatNumber(c.calories)} kkal';
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(

@@ -137,10 +137,10 @@ class _TargetWeightSheetState extends State<_TargetWeightSheet> {
     if (steps <= 0) error = 'Target langkah harus lebih dari 0.';
     if (activeMinutes <= 0) error = 'Target waktu aktif harus lebih dari 0.';
     if (currentWeight < 30 || currentWeight > 300) {
-      error = 'Berat badan sekarang perlu diisi antara 30â€“300 kg.';
+      error = 'Berat badan sekarang perlu diisi antara 30–300 kg.';
     }
     if (targetWeight < 30 || targetWeight > 300) {
-      error = 'Berat target perlu diisi antara 30â€“300 kg.';
+      error = 'Berat target perlu diisi antara 30–300 kg.';
     }
     if (error != null) {
       setState(() => _error = error);

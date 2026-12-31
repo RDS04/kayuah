@@ -220,6 +220,11 @@ class RecordingController extends ChangeNotifier {
     }
     final batch = await RecordingNotificationService.drainNativePoints();
     if (batch.isEmpty) return;
+    batch.sort((a, b) {
+      final ta = (a['timestampMs'] as num?)?.toInt() ?? 0;
+      final tb = (b['timestampMs'] as num?)?.toInt() ?? 0;
+      return ta.compareTo(tb);
+    });
     for (final m in batch) {
       final pos = Position(
         latitude: (m['lat'] as num).toDouble(),
@@ -236,8 +241,10 @@ class RecordingController extends ChangeNotifier {
         speed: (m['speed'] as num?)?.toDouble() ?? 0.0,
         speedAccuracy: 0.0,
       );
-      _onPosition(pos);
+      _onPosition(pos, notify: false);
     }
+    _updateNotification();
+    notifyListeners();
   }
 
   void _checkAutoPause() {
@@ -255,7 +262,7 @@ class RecordingController extends ChangeNotifier {
     }
   }
 
-  void _listenPosition() {
+  void _listenPosition({bool clearNativeBuffer = true}) {
     _positionSub?.cancel();
     _positionSub = null;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
@@ -264,6 +271,7 @@ class RecordingController extends ChangeNotifier {
           title: 'Kayuah · Merekam ${mode.label}',
           body: 'Perekaman GPS tetap berjalan saat layar mati.',
           isPaused: false,
+          clearBuffer: clearNativeBuffer,
         ),
       );
       return;
@@ -342,7 +350,7 @@ class RecordingController extends ChangeNotifier {
     _lastMovementAt = DateTime.now();
     _lastClockTickAt = DateTime.now();
     if (_positionSub == null) {
-      _listenPosition();
+      _listenPosition(clearNativeBuffer: false);
     } else {
       _positionSub?.resume();
     }

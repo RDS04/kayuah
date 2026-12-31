@@ -77,7 +77,10 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "start" -> {
-                        KayuhTrackingService.clearPoints()
+                        val clearBuffer = call.argument<Boolean>("clearBuffer") ?: true
+                        if (clearBuffer) {
+                            KayuhTrackingService.clearPoints(this)
+                        }
                         val intent = Intent(this, KayuhTrackingService::class.java).apply {
                             action = KayuhTrackingService.ACTION_START
                             putExtra(
@@ -124,11 +127,11 @@ class MainActivity : FlutterActivity() {
                             action = KayuhTrackingService.ACTION_STOP
                         }
                         startService(intent)
-                        KayuhTrackingService.clearPoints()
+                        KayuhTrackingService.clearPoints(this)
                         result.success(null)
                     }
                     "drainPoints" -> {
-                        result.success(KayuhTrackingService.drainPoints())
+                        result.success(KayuhTrackingService.drainPoints(this))
                     }
                     else -> result.notImplemented()
                 }

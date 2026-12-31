@@ -64,6 +64,7 @@ class RecordingNotificationService {
     required String title,
     required String body,
     required bool isPaused,
+    bool clearBuffer = true,
   }) async {
     if (!_isAndroid) return;
     try {
@@ -71,6 +72,7 @@ class RecordingNotificationService {
         'title': title,
         'body': body,
         'isPaused': isPaused,
+        'clearBuffer': clearBuffer,
       });
     } catch (_) {}
   }

@@ -1,4 +1,4 @@
-// auth_screen.dart â€” Tampilan Login & Register Kayuah
+// auth_screen.dart — Tampilan Login & Register Kayuah
 // Meniru desain layar Masuk & Daftar dengan aksen oranye, blob atas,
 // garis rute titik-titik, tab kapsul, serta koneksi ke MySQL `kayuah`.
 

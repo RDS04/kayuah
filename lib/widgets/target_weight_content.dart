@@ -349,7 +349,7 @@ extension _TargetWeightContent on _TargetWeightSheetState {
                             onPressed: _applyExample,
                             icon: const Icon(Icons.lightbulb_outline),
                             label: const Text(
-                              'Contoh: 120 kg Â· 7.000 kkal/minggu',
+                              'Contoh: 120 kg · 7.000 kkal/minggu',
                             ),
                           ),
                         ),
@@ -388,7 +388,7 @@ extension _TargetWeightContent on _TargetWeightSheetState {
                                 'Target tercapai',
                                 weeks == null
                                     ? '-'
-                                    : 'Â±${weeks.ceil()} minggu',
+                                    : '±${weeks.ceil()} minggu',
                               ),
                             ),
                           ],
@@ -399,7 +399,7 @@ extension _TargetWeightContent on _TargetWeightSheetState {
                             'Dari ${formatDecimal(_currentWeight)} kg ke '
                             '${formatDecimal(_targetWeight)} kg berarti turun '
                             '${formatDecimal(_weightToLose)} kg. Bila target bakar tercapai terus dan makan berada di kebutuhan pemeliharaan, perkiraannya '
-                            '${weeks == null ? '-' : 'Â±${formatDecimal(weeks, digits: 1)} minggu'}.',
+                            '${weeks == null ? '-' : '±${formatDecimal(weeks, digits: 1)} minggu'}.',
                           )
                         else
                           const Text(
@@ -439,7 +439,7 @@ extension _TargetWeightContent on _TargetWeightSheetState {
                           'Boleh dibagi: misalnya target mingguan dibagi 5 hari aktif, '
                           'sekitar ${formatNumber(_weeklyCalories / 5)} kkal per sesi, lalu 2 hari lebih ringan. '
                           'Jaga makan sedikit di bawah kebutuhan, cukup protein dan tidur. '
-                          'Timbang 3â€“4 kali seminggu pada jam yang sama, lalu lihat rata-rata mingguanâ€”bukan angka satu hari.',
+                          'Timbang 3–4 kali seminggu pada jam yang sama, lalu lihat rata-rata mingguan—bukan angka satu hari.',
                           style: TextStyle(
                             color: scheme.onSurfaceVariant,
                             height: 1.45,

@@ -25,7 +25,7 @@ extension RecordingGpsLogic on RecordingController {
   double _maxRealisticSpeedMs() =>
       (mode == ActivityMode.motor || mode == ActivityMode.mobil) ? 55.0 : 35.0;
 
-  void _onPosition(Position pos) {
+  void _onPosition(Position pos, {bool notify = true}) {
     _syncClock();
     currentPosition = pos;
     gpsAccuracyMeters = pos.accuracy;
@@ -118,13 +118,15 @@ extension RecordingGpsLogic on RecordingController {
           _recordedPointDuringAutoPause = true;
         }
       }
-      _updateNotification();
-      _notify();
+      if (notify) {
+        _updateNotification();
+        _notify();
+      }
       return;
     }
 
     if (state != RecordingState.recording) {
-      _notify();
+      if (notify) _notify();
       return;
     }
 
@@ -187,7 +189,9 @@ extension RecordingGpsLogic on RecordingController {
       _lastMovementAt = pos.timestamp;
     }
     _checkVoiceAnnouncement();
-    _updateNotification();
-    _notify();
+    if (notify) {
+      _updateNotification();
+      _notify();
+    }
   }
 }
