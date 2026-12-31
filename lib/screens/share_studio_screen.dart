@@ -73,6 +73,7 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
   _PreviewBackdrop _backdrop = _PreviewBackdrop.transparan;
   _PhotoPlacement _photoPlacement = _PhotoPlacement.sudut;
   Color? _customRouteColor;
+  bool _neonEnabled = true;
   bool _exporting = false;
 
   void _updateState(VoidCallback fn) => setState(fn);
@@ -277,98 +278,10 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
             const SectionTitle(
               title: 'Pilih template',
               subtitle:
-                  'Rute transparan dan statistikmu, siap ditempel di foto atau story.',
+                  'Geser kiri/kanan pada pratinjau untuk mengganti template.',
             ),
             const SizedBox(height: 14),
             _preview(),
-            const SizedBox(height: 16),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _templates.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 0.92,
-              ),
-              itemBuilder: (context, index) {
-                final template = _templates[index];
-                final selected = index == _templateIndex;
-                return InkWell(
-                  onTap: () => setState(() => _templateIndex = index),
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: selected
-                            ? AppColors.signOrange
-                            : Theme.of(context).colorScheme.outlineVariant,
-                        width: selected ? 2.2 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                if (template.transparent)
-                                  const Checkerboard()
-                                else if (template.photoFull)
-                                  const SamplePhotoArtwork()
-                                else
-                                  ColoredBox(color: template.background!),
-                                Padding(
-                                  padding: const EdgeInsets.all(7),
-                                  child: CustomPaint(
-                                    painter: RoutePainter(
-                                      points: _activity.points,
-                                      color: _customRouteColor ?? template.accent,
-                                      strokeWidth: 3.5,
-                                      showMarkers: false,
-                                      useRainbowGradient:
-                                          _customRouteColor == null,
-                                    ),
-                                  ),
-                                ),
-                                if (selected)
-                                  const Positioned(
-                                    right: 4,
-                                    top: 4,
-                                    child: Icon(
-                                      Icons.check_circle,
-                                      color: AppColors.signOrange,
-                                      size: 19,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          template.name,
-                          maxLines: 2,
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight:
-                                selected ? FontWeight.w900 : FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
             const SizedBox(height: 18),
             _routeColorPicker(),
             const SizedBox(height: 18),
@@ -442,6 +355,13 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
                       setState(() => _showStats[entry.$1] = value);
                     },
                   ),
+                FilterChip(
+                  label: const Text('Neon'),
+                  selected: _neonEnabled,
+                  onSelected: (value) {
+                    setState(() => _neonEnabled = value);
+                  },
+                ),
               ],
             ),
             const SizedBox(height: 22),

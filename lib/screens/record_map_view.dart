@@ -146,8 +146,8 @@ extension _RecordMapView on _RecordScreenState {
                                           ),
                                         Marker(
                                           point: _currentLatLng,
-                                          width: 84,
-                                          height: 84,
+                                          width: 60,
+                                          height: 60,
                                           child: Stack(
                                             alignment: Alignment.center,
                                             children: [
@@ -157,8 +157,8 @@ extension _RecordMapView on _RecordScreenState {
                                                     math.pi /
                                                     180,
                                                 child: const SizedBox(
-                                                  width: 84,
-                                                  height: 84,
+                                                  width: 60,
+                                                  height: 60,
                                                   child: CustomPaint(
                                                     painter:
                                                         _DirectionalConePainter(),
@@ -167,20 +167,20 @@ extension _RecordMapView on _RecordScreenState {
                                               ),
                                               Transform.scale(
                                                 scale: 1.0 +
-                                                    (0.08 *
+                                                    (0.06 *
                                                         (0.5 -
                                                             (_pulsePhase - 0.5)
                                                                 .abs()) *
                                                         2),
                                                 child: Container(
-                                                  width: 36,
-                                                  height: 36,
+                                                  width: 24,
+                                                  height: 24,
                                                   decoration: BoxDecoration(
                                                     color: AppColors.signOrange,
                                                     shape: BoxShape.circle,
                                                     border: Border.all(
                                                       color: Colors.white,
-                                                      width: 3,
+                                                      width: 2.2,
                                                     ),
                                                     boxShadow: [
                                                       BoxShadow(
@@ -188,14 +188,14 @@ extension _RecordMapView on _RecordScreenState {
                                                             .withValues(
                                                           alpha: 0.25,
                                                         ),
-                                                        blurRadius: 8,
+                                                        blurRadius: 6,
                                                       ),
                                                     ],
                                                   ),
                                                   child: Icon(
                                                     _iconForMode(c.mode),
                                                     color: Colors.white,
-                                                    size: 18,
+                                                    size: 13,
                                                   ),
                                                 ),
                                               ),

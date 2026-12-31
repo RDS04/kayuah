@@ -52,18 +52,20 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
         if (route.length > 1)
           PolylineLayer(
             polylines: [
-              Polyline(
-                points: route,
-                strokeWidth: 14,
-                color: (_customRouteColor ?? const Color(0xFF00F5D4))
-                    .withValues(alpha: 0.22),
-              ),
-              Polyline(
-                points: route,
-                strokeWidth: 8,
-                color: (_customRouteColor ?? const Color(0xFF38BDF8))
-                    .withValues(alpha: 0.48),
-              ),
+              if (_neonEnabled) ...[
+                Polyline(
+                  points: route,
+                  strokeWidth: 14,
+                  color: (_customRouteColor ?? const Color(0xFF00F5D4))
+                      .withValues(alpha: 0.22),
+                ),
+                Polyline(
+                  points: route,
+                  strokeWidth: 8,
+                  color: (_customRouteColor ?? const Color(0xFF38BDF8))
+                      .withValues(alpha: 0.48),
+                ),
+              ],
               if (_customRouteColor == null)
                 Polyline(
                   points: route,
@@ -82,11 +84,12 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
                   strokeWidth: 4.2,
                   color: _customRouteColor!,
                 ),
-              Polyline(
-                points: route,
-                strokeWidth: 1.4,
-                color: Colors.white.withValues(alpha: 0.75),
-              ),
+              if (_neonEnabled)
+                Polyline(
+                  points: route,
+                  strokeWidth: 1.4,
+                  color: Colors.white.withValues(alpha: 0.75),
+                ),
             ],
           ),
       ],
@@ -396,6 +399,7 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
                   strokeWidth: 4.5 * scale,
                   showMarkers: false,
                   useRainbowGradient: _customRouteColor == null,
+                  neonEnabled: _neonEnabled,
                 ),
               ),
             ),

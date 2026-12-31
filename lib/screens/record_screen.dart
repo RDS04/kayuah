@@ -251,15 +251,6 @@ class _RecordScreenState extends State<RecordScreen>
     return route.isNotEmpty ? route.last : _padang;
   }
 
-  String get _guidanceTitle {
-    return switch (_controller.state) {
-      RecordingState.idle => 'Siap merekam di Padang',
-      RecordingState.recording => 'Ikuti rute GPS-mu',
-      RecordingState.paused => 'Perekaman dijeda',
-      RecordingState.autoPaused => 'Berhenti sementara',
-    };
-  }
-
   String _compassLabel(double degrees) {
     const labels = [
       'utara',

@@ -115,13 +115,12 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
         if (route.length > 1)
           PolylineLayer(
             polylines: [
-              Polyline(
-                points: route,
-                strokeWidth: 5,
-                color: replayActive
-                    ? AppColors.signOrange.withValues(alpha: 0.28)
-                    : AppColors.signOrange,
-              ),
+              if (!replayActive)
+                Polyline(
+                  points: route,
+                  strokeWidth: 5,
+                  color: AppColors.signOrange,
+                ),
               if (traveled.length > 1) ...[
                 Polyline(
                   points: traveled,

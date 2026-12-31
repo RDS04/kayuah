@@ -299,6 +299,7 @@ class RoutePainter extends CustomPainter {
   final double strokeWidth;
   final bool showMarkers;
   final bool useRainbowGradient;
+  final bool neonEnabled;
 
   const RoutePainter({
     required this.points,
@@ -306,6 +307,7 @@ class RoutePainter extends CustomPainter {
     this.strokeWidth = 6,
     this.showMarkers = true,
     this.useRainbowGradient = true,
+    this.neonEnabled = true,
   });
 
   @override
@@ -373,21 +375,23 @@ class RoutePainter extends CustomPainter {
       ],
     ).createShader(rect);
 
-    // 1. Halo neon luar lembut
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = color.withValues(alpha: 0.26)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth * 2.6
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, strokeWidth * 0.9),
-    );
-    // 2. Lapisan neon tengah
+    // 1. Halo neon luar lembut (hanya saat neon aktif)
+    if (neonEnabled) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color.withValues(alpha: 0.26)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth * 2.6
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, strokeWidth * 0.9),
+      );
+    }
+    // 2. Lapisan warna / gradasi rute utama
     final midPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth * 1.15
+      ..strokeWidth = neonEnabled ? strokeWidth * 1.15 : strokeWidth
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     if (useRainbowGradient) {
@@ -396,16 +400,18 @@ class RoutePainter extends CustomPainter {
       midPaint.color = color;
     }
     canvas.drawPath(path, midPaint);
-    // 3. Filamen cahaya inti
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.72)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(1.0, strokeWidth * 0.34)
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
+    // 3. Filamen cahaya inti (hanya saat neon aktif)
+    if (neonEnabled) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.72)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1.0, strokeWidth * 0.34)
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
 
     if (showMarkers) {
       final start = mapped.first;
@@ -424,7 +430,8 @@ class RoutePainter extends CustomPainter {
       oldDelegate.color != color ||
       oldDelegate.strokeWidth != strokeWidth ||
       oldDelegate.showMarkers != showMarkers ||
-      oldDelegate.useRainbowGradient != useRainbowGradient;
+      oldDelegate.useRainbowGradient != useRainbowGradient ||
+      oldDelegate.neonEnabled != neonEnabled;
 }
 
 /// Latar kotak-kotak untuk pratinjau transparansi.

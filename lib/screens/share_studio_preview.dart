@@ -1,42 +1,130 @@
 part of 'share_studio_screen.dart';
 
 extension _ShareStudioPreview on _ShareStudioScreenState {
+  void _stepTemplate(int delta) {
+    final total = _ShareStudioScreenState._templates.length;
+    final next = (_templateIndex + delta + total) % total;
+    _updateState(() => _templateIndex = next);
+  }
+
   Widget _preview() {
     final screenWidth = MediaQuery.sizeOf(context).width - 32;
     final maxHeight = _template.aspectRatio < 0.7 ? 560.0 : 470.0;
     final width = screenWidth.clamp(0.0, maxHeight * _template.aspectRatio);
     final height = width / _template.aspectRatio;
+    final total = _ShareStudioScreenState._templates.length;
 
-    return Center(
-      child: Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.14),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragEnd: (details) {
+            final vx = details.primaryVelocity ?? 0;
+            if (vx < -220) {
+              _stepTemplate(1);
+            } else if (vx > 220) {
+              _stepTemplate(-1);
+            }
+          },
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              width: width,
+              height: height,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.14),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, anim) {
+                    return FadeTransition(opacity: anim, child: child);
+                  },
+                  child: Stack(
+                    key: ValueKey('tpl_$_templateIndex'),
+                    fit: StackFit.expand,
+                    children: [
+                      // Latar pratinjau berada DI LUAR RepaintBoundary, sehingga
+                      // kotak-kotak/foto pratinjau tidak ikut masuk PNG transparan.
+                      if (_template.transparent) _backdropWidget(),
+                      RepaintBoundary(
+                        key: _boundaryKey,
+                        child: _artwork(),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              tooltip: 'Template sebelumnya',
+              onPressed: () => _stepTemplate(-1),
+              icon: const Icon(Icons.chevron_left_rounded),
+              visualDensity: VisualDensity.compact,
+            ),
+            Flexible(
+              child: Text(
+                _template.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Template berikutnya',
+              onPressed: () => _stepTemplate(1),
+              icon: const Icon(Icons.chevron_right_rounded),
+              visualDensity: VisualDensity.compact,
             ),
           ],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(22),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Latar pratinjau berada DI LUAR RepaintBoundary, sehingga
-              // kotak-kotak/foto pratinjau tidak ikut masuk PNG transparan.
-              if (_template.transparent) _backdropWidget(),
-              RepaintBoundary(
-                key: _boundaryKey,
-                child: _artwork(),
+        const SizedBox(height: 4),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < total; i++)
+              GestureDetector(
+                onTap: () => _updateState(() => _templateIndex = i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: i == _templateIndex ? 20 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: i == _templateIndex
+                        ? AppColors.signOrange
+                        : Theme.of(context)
+                            .colorScheme
+                            .outlineVariant
+                            .withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
               ),
-            ],
-          ),
+          ],
         ),
-      ),
+      ],
     );
   }
 
@@ -194,6 +282,7 @@ extension _ShareStudioPreview on _ShareStudioScreenState {
                           color: _customRouteColor ?? accent,
                           strokeWidth: 7 * scale,
                           useRainbowGradient: _customRouteColor == null,
+                          neonEnabled: _neonEnabled,
                         ),
                         child: const SizedBox.expand(),
                       ),

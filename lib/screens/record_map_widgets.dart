@@ -3,31 +3,47 @@ part of 'record_screen.dart';
 extension _RecordTopHud on _RecordScreenState {
   Widget _buildTopGuidanceCard(RecordingController c) {
     final isRec = c.state == RecordingState.recording;
-    final isPaused = c.state == RecordingState.paused || c.isAutoPaused;
-    final accent = isRec
-        ? AppColors.signOrangeSoft
-        : (isPaused ? const Color(0xFFF5B041) : const Color(0xFF39C16C));
-    final pos = c.currentPosition;
-    final acc = c.gpsAccuracyMeters;
+    final isAutoPaused = c.isAutoPaused;
+    final isPaused = c.state == RecordingState.paused || isAutoPaused;
     final headingDeg = (_activeHeading % 360).round();
     final dirLabel = _compassLabel(_activeHeading);
     final dirCapitalized = dirLabel.isEmpty
-        ? ''
+        ? 'Utara'
         : '${dirLabel[0].toUpperCase()}${dirLabel.substring(1)}';
+    final acc = c.gpsAccuracyMeters;
+    final arrowAngleRad = (_activeHeading + _mapRotation) * math.pi / 180;
+
+    final primaryBg = isAutoPaused
+        ? const Color(0xFF9A5B13)
+        : const Color(0xFF0F6B4E);
+    final secondaryBg = isAutoPaused
+        ? const Color(0xFF7D480E)
+        : const Color(0xFF0B533C);
+
+    final mainHeadline = isAutoPaused
+        ? 'Berhenti sementara'
+        : (isRec ? 'Terus ke $dirCapitalized' : 'Arah $dirCapitalized');
+    final subLabel = c.currentPosition == null
+        ? 'Mencari sinyal GPS…'
+        : isAutoPaused
+            ? 'Bergerak lagi untuk melanjutkan'
+            : isPaused
+                ? 'Dijeda · ${c.mode.label}'
+                : isRec
+                    ? '${c.mode.label} · ${formatSpeed(c.currentSpeedKmh)}'
+                    : '${c.mode.label} · GPS${acc != null ? ' ±${acc.toStringAsFixed(0)}m' : ' siap'}';
 
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            const Color(0xFF141816).withValues(alpha: 0.94),
-            const Color(0xFF1C231F).withValues(alpha: 0.92),
-          ],
+          colors: [primaryBg, secondaryBg],
         ),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: accent.withValues(alpha: isRec ? 0.42 : 0.24),
+          color: Colors.white.withValues(alpha: 0.18),
+          width: 1,
         ),
         boxShadow: [
           BoxShadow(
@@ -37,115 +53,81 @@ extension _RecordTopHud on _RecordScreenState {
           ),
         ],
       ),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
       child: Row(
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.16),
+              color: Colors.white.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: accent.withValues(alpha: 0.35)),
             ),
-            child: Icon(
-              c.isAutoPaused ? Icons.traffic_outlined : _iconForMode(c.mode),
-              color: accent,
-              size: 20,
+            child: Center(
+              child: isAutoPaused
+                  ? const Icon(
+                      Icons.traffic_rounded,
+                      color: Colors.white,
+                      size: 24,
+                    )
+                  : Transform.rotate(
+                      angle: arrowAngleRad,
+                      child: const Icon(
+                        Icons.navigation_rounded,
+                        color: Colors.white,
+                        size: 24,
+                      ),
+                    ),
             ),
           ),
-          const SizedBox(width: 11),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: accent,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        _guidanceTitle.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 12,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                    if (acc != null) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '±${acc.toStringAsFixed(0)}m',
-                          style: TextStyle(
-                            color: acc <= 20
-                                ? const Color(0xFF4BE084)
-                                : Colors.white70,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
+                Text(
+                  mainHeadline,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                    letterSpacing: -0.2,
+                    height: 1.1,
+                  ),
                 ),
-                const SizedBox(height: 5),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.explore_outlined,
-                      size: 13,
-                      color: Colors.white.withValues(alpha: 0.65),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '$dirCapitalized · $headingDeg°',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        pos == null
-                            ? 'Menunggu GPS…'
-                            : '${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.62),
-                          fontSize: 11,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 3),
+                Text(
+                  subLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.88),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              '$headingDeg°',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],
