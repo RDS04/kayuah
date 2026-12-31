@@ -314,6 +314,7 @@ class _RecordScreenState extends State<RecordScreen>
           baseUrl: widget.settings.apiBaseUrl,
           userId: widget.settings.userId,
           activity: activity,
+          weightKg: _controller.weightKg,
         ),
       );
     }

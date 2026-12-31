@@ -176,7 +176,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 200));
 
-    final button = find.text('Putar ulang 3D');
+    final button = find.byIcon(Icons.play_arrow_rounded).first;
     expect(button, findsOneWidget);
     await tester.tap(button);
     await tester.pump();

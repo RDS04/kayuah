@@ -191,8 +191,9 @@ extension _ShareStudioPreview on _ShareStudioScreenState {
                       child: CustomPaint(
                         painter: RoutePainter(
                           points: _activity.points,
-                          color: accent,
+                          color: _customRouteColor ?? accent,
                           strokeWidth: 7 * scale,
+                          useRainbowGradient: _customRouteColor == null,
                         ),
                         child: const SizedBox.expand(),
                       ),
@@ -246,6 +247,85 @@ extension _ShareStudioPreview on _ShareStudioScreenState {
           ],
         );
       },
+    );
+  }
+
+  Widget _routeColorPicker() {
+    const swatches = <(String, Color?)>[
+      ('Neon', null),
+      ('Oranye', AppColors.signOrange),
+      ('Cyan', Color(0xFF00F5D4)),
+      ('Hijau', Color(0xFF9EF01A)),
+      ('Merah', Color(0xFFFF4D6D)),
+      ('Ungu', Color(0xFFA855F7)),
+      ('Emas', Color(0xFFFFBE0B)),
+      ('Putih', Colors.white),
+      ('Hitam', AppColors.asphalt),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionTitle(title: 'Warna rute'),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 46,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: swatches.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              final item = swatches[index];
+              final selected = _customRouteColor == item.$2;
+              final swatchColor = item.$2;
+              return Tooltip(
+                message: item.$1,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => _updateState(() => _customRouteColor = item.$2),
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: swatchColor == null
+                          ? const SweepGradient(
+                              colors: [
+                                Color(0xFF00F5D4),
+                                Color(0xFF38BDF8),
+                                Color(0xFFA855F7),
+                                Color(0xFFFF4D6D),
+                                Color(0xFFFFBE0B),
+                                Color(0xFF00F5D4),
+                              ],
+                            )
+                          : null,
+                      color: swatchColor,
+                      border: Border.all(
+                        color: selected
+                            ? AppColors.signOrange
+                            : Theme.of(context).colorScheme.outlineVariant,
+                        width: selected ? 3 : 1.5,
+                      ),
+                    ),
+                    child: selected
+                        ? Icon(
+                            Icons.check_rounded,
+                            size: 20,
+                            color: swatchColor == Colors.white ||
+                                    swatchColor == const Color(0xFFFFBE0B) ||
+                                    swatchColor == const Color(0xFF9EF01A) ||
+                                    swatchColor == const Color(0xFF00F5D4)
+                                ? AppColors.asphalt
+                                : Colors.white,
+                          )
+                        : null,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }

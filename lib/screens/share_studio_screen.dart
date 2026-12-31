@@ -72,7 +72,10 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
   int _templateIndex = 0;
   _PreviewBackdrop _backdrop = _PreviewBackdrop.transparan;
   _PhotoPlacement _photoPlacement = _PhotoPlacement.sudut;
+  Color? _customRouteColor;
   bool _exporting = false;
+
+  void _updateState(VoidCallback fn) => setState(fn);
 
   final Map<String, bool> _showStats = {
     'energi': true,
@@ -326,9 +329,11 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
                                   child: CustomPaint(
                                     painter: RoutePainter(
                                       points: _activity.points,
-                                      color: template.accent,
+                                      color: _customRouteColor ?? template.accent,
                                       strokeWidth: 3.5,
                                       showMarkers: false,
+                                      useRainbowGradient:
+                                          _customRouteColor == null,
                                     ),
                                   ),
                                 ),
@@ -364,6 +369,8 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
                 );
               },
             ),
+            const SizedBox(height: 18),
+            _routeColorPicker(),
             const SizedBox(height: 18),
             const SectionTitle(title: 'Pratinjau latar'),
             const SizedBox(height: 10),

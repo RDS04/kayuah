@@ -179,23 +179,28 @@ class _OfflineTileImageProvider
       } catch (_) {}
     }
 
-    try {
-      final response = await http
-          .get(Uri.parse(url), headers: {'User-Agent': 'com.kayuh.app/1.0'})
-          .timeout(const Duration(seconds: 8));
-      if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
-        final bytes = response.bodyBytes;
-        KayuhOfflineTileProvider.putInMemory(_cacheKey, bytes);
-        if (useSqlite) {
-          DatabaseHelper.instance
-              .saveMapTile(z: z, x: x, y: y, bytes: bytes, areaId: 'auto')
-              .ignore();
+    final urls = <String>[
+      url,
+      if (!url.contains('openstreetmap.org'))
+        'https://tile.openstreetmap.org/$z/$x/$y.png',
+    ];
+    for (final candidate in urls) {
+      try {
+        final response = await http
+            .get(Uri.parse(candidate), headers: {'User-Agent': 'com.kayuh.app/1.0'})
+            .timeout(const Duration(seconds: 8));
+        if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+          final bytes = response.bodyBytes;
+          KayuhOfflineTileProvider.putInMemory(_cacheKey, bytes);
+          if (useSqlite) {
+            DatabaseHelper.instance
+                .saveMapTile(z: z, x: x, y: y, bytes: bytes, areaId: 'auto')
+                .ignore();
+          }
+          final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+          return await decode(buffer);
         }
-        final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-        return await decode(buffer);
-      }
-    } catch (_) {
-      // Offline / gagal jaringan: kembalikan tile fallback agar peta tidak error.
+      } catch (_) {}
     }
 
     final fallback = await ui.ImmutableBuffer.fromUint8List(

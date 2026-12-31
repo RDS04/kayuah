@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/activity.dart';
 import '../models/activity_mode.dart';
+import '../services/auth_service.dart';
 import '../services/database_helper.dart';
 import '../services/settings_service.dart';
 import '../theme/app_theme.dart';
@@ -93,7 +94,10 @@ class HistoryScreenState extends State<HistoryScreen> {
   }
 
   Future<void> reload() async {
-    final data = await DatabaseHelper.instance.getAllActivities();
+    final data = await DatabaseHelper.instance.syncAndLoadActivities(
+      baseUrl: widget.settings.apiBaseUrl,
+      userId: widget.settings.userId,
+    );
     if (!mounted) return;
     setState(() {
       _activities = data;
@@ -131,6 +135,13 @@ class HistoryScreenState extends State<HistoryScreen> {
       if (!ok || !mounted) return;
     }
     await DatabaseHelper.instance.deleteActivity(activity.id!);
+    if (widget.settings.userId > 0) {
+      await const AuthService().deleteActivity(
+        baseUrl: widget.settings.apiBaseUrl,
+        userId: widget.settings.userId,
+        activity: activity,
+      );
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('"${activity.title}" dihapus.')),

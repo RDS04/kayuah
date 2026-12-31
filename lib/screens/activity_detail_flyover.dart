@@ -34,7 +34,7 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
     super.initState();
     _sampledRoute = _decimateRoute(widget.route, maxPoints: 480);
     final km = widget.activity.distanceMeters / 1000;
-    _baseDurationMs = (24 + km * 3.0).clamp(24, 90).round() * 1000;
+    _baseDurationMs = (36 + km * 5.0).clamp(36, 140).round() * 1000;
     _controller = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: _baseDurationMs),
@@ -325,29 +325,7 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          if (_is3d)
-            ClipRect(
-              child: TweenAnimationBuilder<double>(
-                tween: Tween<double>(begin: 0.0, end: _mapReady ? 1.0 : 0.0),
-                duration: const Duration(milliseconds: 420),
-                curve: Curves.easeOutCubic,
-                builder: (context, tilt, child) {
-                  return Transform(
-                    alignment: Alignment.center,
-                    transform: Matrix4.identity()
-                      ..setEntry(3, 2, 0.0012)
-                      ..rotateX(-0.36 * tilt),
-                    child: Transform.scale(
-                      scale: 1.0 + 0.28 * tilt,
-                      child: child,
-                    ),
-                  );
-                },
-                child: mapWidget,
-              ),
-            )
-          else
-            mapWidget,
+          mapWidget,
           Positioned(
             top: 0,
             left: 0,

@@ -414,42 +414,105 @@ const server = http.createServer(async (req, res) => {
       if (!userId) {
         return sendJson(res, 400, { ok: false, message: 'userId wajib diisi.' });
       }
+      const title = String(body.title || 'Aktivitas').trim() || 'Aktivitas';
+      const sportType = String(body.sportType || 'Sepeda').trim() || 'Sepeda';
       const startTime = new Date(body.startTime || Date.now());
+      const durationSeconds = Number(body.durationSeconds || 0);
+      const distanceMeters = Number(body.distanceMeters || 0);
+      const avgSpeedKmh = Number(body.avgSpeedKmh || 0);
+      const maxSpeedKmh = Number(body.maxSpeedKmh || 0);
+      const elevationGainMeters = Number(body.elevationGainMeters || 0);
+      const stoppedSeconds = Number(body.stoppedSeconds || 0);
+      const source = String(body.source || 'manual');
+      const pointsJson = String(body.pointsJson || '[]');
+
+      const [existing] = await pool.query(
+        `SELECT id FROM activities
+         WHERE user_id = ? AND title = ?
+           AND ABS(TIMESTAMPDIFF(SECOND, start_time, ?)) <= 2
+         LIMIT 1`,
+        [userId, title, startTime]
+      );
+      if (existing.length > 0) {
+        return sendJson(res, 200, { ok: true, id: existing[0].id, duplicate: true });
+      }
+
+      let calories = Math.round(Number(body.calories || 0));
+      const modeLower = sportType.toLowerCase();
+      if (calories <= 0 && modeLower !== 'motor' && modeLower !== 'mobil' && durationSeconds > 0) {
+        const met = modeLower === 'lari' ? 9.8 : modeLower === 'jalan' ? 3.8 : 7.5;
+        calories = Math.round(met * 70 * (durationSeconds / 3600));
+      }
+
+      let maxElevationM = Math.round(Number(body.maxElevationM || 0));
+      if (maxElevationM <= 0) {
+        try {
+          const pts = JSON.parse(pointsJson);
+          if (Array.isArray(pts)) {
+            for (const pt of pts) {
+              const elev = Number(pt?.elevation || 0);
+              if (elev > maxElevationM) maxElevationM = Math.round(elev);
+            }
+          }
+        } catch {}
+      }
+
+      const now = new Date();
       const [result] = await pool.query(
         `INSERT INTO activities (
           user_id, title, sport_type, start_time, duration_seconds,
           distance_meters, avg_speed_kmh, max_speed_kmh,
-          elevation_gain_meters, stopped_seconds, source, points_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          elevation_gain_meters, stopped_seconds, source, points_json,
+          calories, max_elevation_m, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           userId,
-          String(body.title || 'Aktivitas'),
-          String(body.sportType || 'Sepeda'),
+          title,
+          sportType,
           startTime,
-          Number(body.durationSeconds || 0),
-          Number(body.distanceMeters || 0),
-          Number(body.avgSpeedKmh || 0),
-          Number(body.maxSpeedKmh || 0),
-          Number(body.elevationGainMeters || 0),
-          Number(body.stoppedSeconds || 0),
-          String(body.source || 'manual'),
-          String(body.pointsJson || '[]'),
+          durationSeconds,
+          distanceMeters,
+          avgSpeedKmh,
+          maxSpeedKmh,
+          elevationGainMeters,
+          stoppedSeconds,
+          source,
+          pointsJson,
+          calories,
+          maxElevationM,
+          now,
+          now,
         ]
       );
 
-      const kmText = (Number(body.distanceMeters || 0) / 1000).toFixed(2);
-      const actTitle = String(body.title || 'Aktivitas');
-      const sportType = String(body.sportType || 'Sepeda');
+      const kmText = (distanceMeters / 1000).toFixed(2);
       await pool.query(
         'INSERT INTO user_messages (user_id, type, title, body) VALUES (?, ?, ?, ?)',
         [
           userId,
           'activity',
-          `Pencapaian ${sportType}: ${actTitle}`,
-          `Jarak ${kmText} km dengan kecepatan rata-rata ${Number(body.avgSpeedKmh || 0).toFixed(1)} km/j.`,
+          `Pencapaian ${sportType}: ${title}`,
+          `Jarak ${kmText} km dengan kecepatan rata-rata ${avgSpeedKmh.toFixed(1)} km/j.`,
         ]
       );
       return sendJson(res, 201, { ok: true, id: result.insertId });
+    }
+
+    if (req.method === 'DELETE' && parsedUrl.pathname === '/api/activities') {
+      const userId = Number(parsedUrl.searchParams.get('userId') || 0);
+      const title = String(parsedUrl.searchParams.get('title') || '').trim();
+      const startTimeRaw = parsedUrl.searchParams.get('startTime') || '';
+      if (!userId || !title || !startTimeRaw) {
+        return sendJson(res, 400, { ok: false, message: 'userId, title, dan startTime wajib diisi.' });
+      }
+      const startTime = new Date(startTimeRaw);
+      await pool.query(
+        `DELETE FROM activities
+         WHERE user_id = ? AND title = ?
+           AND ABS(TIMESTAMPDIFF(SECOND, start_time, ?)) <= 2`,
+        [userId, title, startTime]
+      );
+      return sendJson(res, 200, { ok: true });
     }
 
     if (req.method === 'GET' && parsedUrl.pathname === '/api/offline-maps') {

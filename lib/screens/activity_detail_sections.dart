@@ -1,101 +1,93 @@
 part of 'activity_detail_screen.dart';
 
 extension _ActivityDetailSections on _ActivityDetailScreenState {
-  Widget _statsPanel(BuildContext context) {
+  Widget _header(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final stats = _stats();
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Column(
-        children: [
-          _statRow(context, stats.sublist(0, 3)),
-          Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
-          _statRow(context, stats.sublist(3, 6)),
-        ],
-      ),
-    );
-  }
-
-  Widget _statRow(BuildContext context, List<_Stat> row) {
-    final scheme = Theme.of(context).colorScheme;
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < row.length; i++) ...[
-            if (i > 0)
-              VerticalDivider(
-                width: 1,
-                thickness: 1,
-                color: scheme.outlineVariant,
+    final userName = widget.settings.userName.trim().isNotEmpty
+        ? widget.settings.userName.trim()
+        : 'Pesepeda KAYUAH';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 17,
+              backgroundColor: AppColors.signOrange,
+              child: Text(
+                userName.substring(0, 1).toUpperCase(),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14,
+                ),
               ),
-            Expanded(child: _statCell(context, row[i])),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _statCell(BuildContext context, _Stat stat) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final valueColor = stat.accent
-        ? (dark ? AppColors.signOrangeSoft : AppColors.signOrange)
-        : scheme.onSurface;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: RichText(
-              maxLines: 1,
-              text: TextSpan(
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextSpan(
-                    text: stat.value,
-                    style: TextStyle(
-                      color: valueColor,
-                      fontSize: 22,
+                  Text(
+                    userName,
+                    style: const TextStyle(
+                      fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                  if (stat.unit.isNotEmpty)
-                    TextSpan(
-                      text: ' ${stat.unit}',
-                      style: TextStyle(
-                        color: scheme.onSurfaceVariant,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                  Text(
+                    '${_activity.mode.label} · ${formatDateTime(_activity.startTime)} · ${_activity.sourceLabel}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 12,
                     ),
+                  ),
                 ],
               ),
             ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          _activity.title,
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.4,
+            height: 1.15,
           ),
-          const SizedBox(height: 5),
-          Text(
-            stat.label.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: scheme.onSurfaceVariant,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.1,
-            ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(12),
           ),
-        ],
-      ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.military_tech_rounded,
+                color: Color(0xFFD97706),
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Kenaikan elevasi ${_activity.elevationGainMeters.toStringAsFixed(0)} m · ${_activity.mode.label}',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -429,6 +421,47 @@ extension _ActivityDetailSections on _ActivityDetailScreenState {
         borderRadius: BorderRadius.circular(10),
       ),
       textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+    );
+  }
+}
+
+class _Stat {
+  final String label;
+  final String value;
+  final String unit;
+  final bool accent;
+
+  const _Stat({
+    required this.label,
+    required this.value,
+    this.unit = '',
+    this.accent = false,
+  });
+}
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final Widget? trailing;
+
+  const _SectionHeader({required this.title, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ),
+        if (trailing != null) trailing!,
+      ],
     );
   }
 }

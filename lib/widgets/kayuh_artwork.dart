@@ -298,12 +298,14 @@ class RoutePainter extends CustomPainter {
   final Color color;
   final double strokeWidth;
   final bool showMarkers;
+  final bool useRainbowGradient;
 
   const RoutePainter({
     required this.points,
     required this.color,
     this.strokeWidth = 6,
     this.showMarkers = true,
+    this.useRainbowGradient = true,
   });
 
   @override
@@ -383,15 +385,17 @@ class RoutePainter extends CustomPainter {
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, strokeWidth * 0.9),
     );
     // 2. Lapisan neon tengah
-    canvas.drawPath(
-      path,
-      Paint()
-        ..shader = neonShader
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth * 1.15
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
+    final midPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth * 1.15
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    if (useRainbowGradient) {
+      midPaint.shader = neonShader;
+    } else {
+      midPaint.color = color;
+    }
+    canvas.drawPath(path, midPaint);
     // 3. Filamen cahaya inti
     canvas.drawPath(
       path,
@@ -419,7 +423,8 @@ class RoutePainter extends CustomPainter {
       oldDelegate.points != points ||
       oldDelegate.color != color ||
       oldDelegate.strokeWidth != strokeWidth ||
-      oldDelegate.showMarkers != showMarkers;
+      oldDelegate.showMarkers != showMarkers ||
+      oldDelegate.useRainbowGradient != useRainbowGradient;
 }
 
 /// Latar kotak-kotak untuk pratinjau transparansi.

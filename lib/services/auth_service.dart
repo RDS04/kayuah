@@ -156,10 +156,17 @@ class AuthService {
     required String baseUrl,
     required int userId,
     required ActivityModel activity,
+    double weightKg = 70,
   }) async {
     if (userId <= 0) return;
     final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$cleanBase/api/activities');
+    var maxElevationM = 0;
+    for (final pt in activity.points) {
+      if (pt.elevation > maxElevationM) {
+        maxElevationM = pt.elevation.round();
+      }
+    }
     try {
       await http
           .post(
@@ -177,6 +184,8 @@ class AuthService {
               'elevationGainMeters': activity.elevationGainMeters,
               'stoppedSeconds': activity.stoppedSeconds,
               'source': activity.source,
+              'calories': activity.caloriesForWeight(weightKg).round(),
+              'maxElevationM': maxElevationM,
               'pointsJson': jsonEncode(
                 activity.points.map((e) => e.toMap()).toList(),
               ),
@@ -186,6 +195,24 @@ class AuthService {
     } catch (_) {
       // Tetap aman secara offline; data lokal sudah tersimpan di SQLite.
     }
+  }
+
+  /// Hapus aktivitas dari database MySQL (`kayuah.activities`) untuk akun aktif.
+  Future<void> deleteActivity({
+    required String baseUrl,
+    required int userId,
+    required ActivityModel activity,
+  }) async {
+    if (userId <= 0) return;
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse(
+      '$cleanBase/api/activities?userId=$userId'
+      '&title=${Uri.encodeQueryComponent(activity.title)}'
+      '&startTime=${Uri.encodeQueryComponent(activity.startTime.toIso8601String())}',
+    );
+    try {
+      await http.delete(uri).timeout(const Duration(seconds: 8));
+    } catch (_) {}
   }
 
   /// Ambil seluruh aktivitas milik akun dari MySQL (`kayuah.activities`).

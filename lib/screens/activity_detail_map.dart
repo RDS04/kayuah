@@ -1,166 +1,325 @@
 part of 'activity_detail_screen.dart';
 
 extension _ActivityDetailMap on _ActivityDetailScreenState {
-  Widget _mapPanel(
+  LatLng? get _replayPoint {
+    final points = _activity.points;
+    if (points.isEmpty) return null;
+    if (points.length == 1) {
+      return LatLng(points.first.lat, points.first.lng);
+    }
+    final position = _replayController.value * (points.length - 1);
+    final index = position.floor().clamp(0, points.length - 2);
+    final fraction = position - index;
+    final a = points[index];
+    final b = points[index + 1];
+    return LatLng(
+      a.lat + (b.lat - a.lat) * fraction,
+      a.lng + (b.lng - a.lng) * fraction,
+    );
+  }
+
+  List<(int, int, double)> get _splits {
+    final result = <(int, int, double)>[];
+    final points = _activity.points;
+    if (points.length < 2) return result;
+    var cumulative = 0.0;
+    var nextKm = 1000.0;
+    var splitStart = points.first.timestamp;
+    for (var i = 1; i < points.length; i++) {
+      final a = points[i - 1];
+      final b = points[i];
+      cumulative += Geolocator.distanceBetween(a.lat, a.lng, b.lat, b.lng);
+      if (cumulative >= nextKm) {
+        final seconds = b.timestamp.difference(splitStart).inSeconds;
+        final speed = seconds == 0 ? 0.0 : 1000 / seconds * 3.6;
+        result.add(((nextKm / 1000).round(), seconds, speed));
+        splitStart = b.timestamp;
+        nextKm += 1000;
+      }
+    }
+    return result;
+  }
+
+  List<LatLng> get _traveledRoute {
+    final pts = _route;
+    if (pts.length < 2) return pts;
+    final pos = _replayController.value * (pts.length - 1);
+    final idx = pos.floor().clamp(0, pts.length - 2);
+    final out = pts.sublist(0, idx + 1);
+    final curr = _replayPoint;
+    if (curr != null) out.add(curr);
+    return out;
+  }
+
+  double get _targetHeading {
+    final pts = _route;
+    if (pts.length < 2) return 0;
+    final pos = _replayController.value * (pts.length - 1);
+    final idx = pos.floor().clamp(0, pts.length - 2);
+    final a = pts[idx];
+    final b = pts[idx + 1];
+    final lat1 = a.latitude * math.pi / 180;
+    final lat2 = b.latitude * math.pi / 180;
+    final dLng = (b.longitude - a.longitude) * math.pi / 180;
+    final y = math.sin(dLng) * math.cos(lat2);
+    final x = math.cos(lat1) * math.sin(lat2) -
+        math.sin(lat1) * math.cos(lat2) * math.cos(dLng);
+    return (math.atan2(y, x) * 180 / math.pi + 360) % 360;
+  }
+
+  Widget _fullScreenDetailMap(
     BuildContext context, {
     required List<LatLng> route,
     required LatLng center,
-    required bool dark,
+    required Size screenSize,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          height: 300,
-          child: Stack(
-            children: [
-              FlutterMap(
-                mapController: _mapController,
-                options: MapOptions(
-                  initialCenter: center,
-                  initialZoom: 14,
-                  initialCameraFit: route.length >= 2
-                      ? CameraFit.bounds(
-                          bounds: LatLngBounds.fromPoints(route),
-                          padding: const EdgeInsets.all(28),
-                        )
-                      : null,
+    final replayActive = _replaying || _inIntro || _replayController.value > 0;
+    final traveled = replayActive ? _traveledRoute : const <LatLng>[];
+    final map = FlutterMap(
+      mapController: _mapController,
+      options: MapOptions(
+        initialCenter: center,
+        initialZoom: 14,
+        onMapReady: () {
+          _mapReady = true;
+          _fitRouteToVisibleArea(_sheetExtent, screenSize);
+        },
+        initialCameraFit: route.length >= 2
+            ? CameraFit.bounds(
+                bounds: LatLngBounds.fromPoints(route),
+                padding: EdgeInsets.fromLTRB(
+                  36,
+                  92,
+                  36,
+                  (screenSize.height * _sheetExtent) + 28,
                 ),
-                children: [
-                  TileLayer(
-                    urlTemplate: MapboxConfig.streetsTileUrl,
-                    userAgentPackageName: 'com.kayuh.kayuh',
-                    tileProvider: KayuhOfflineTileProvider.instance,
-                  ),
-                  if (route.length > 1)
-                    PolylineLayer(
-                      polylines: [
-                        Polyline(
-                          points: route,
-                          strokeWidth: 5,
-                          color: AppColors.signOrange,
-                        ),
-                      ],
+              )
+            : null,
+      ),
+      children: [
+        TileLayer(
+          urlTemplate: replayActive
+              ? MapboxConfig.satelliteTileUrl
+              : MapboxConfig.streetsTileUrl,
+          userAgentPackageName: 'com.kayuh.kayuh',
+          tileProvider: KayuhOfflineTileProvider.instance,
+        ),
+        if (route.length > 1)
+          PolylineLayer(
+            polylines: [
+              Polyline(
+                points: route,
+                strokeWidth: 5,
+                color: replayActive
+                    ? AppColors.signOrange.withValues(alpha: 0.28)
+                    : AppColors.signOrange,
+              ),
+              if (traveled.length > 1) ...[
+                Polyline(
+                  points: traveled,
+                  strokeWidth: 14,
+                  color: const Color(0xFF00F5D4).withValues(alpha: 0.24),
+                ),
+                Polyline(
+                  points: traveled,
+                  strokeWidth: 8,
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.50),
+                ),
+                Polyline(
+                  points: traveled,
+                  strokeWidth: 4.5,
+                  gradientColors: const [
+                    Color(0xFF00F5D4),
+                    Color(0xFF38BDF8),
+                    Color(0xFFA855F7),
+                    Color(0xFFFF4D6D),
+                    Color(0xFFFFBE0B),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        MarkerLayer(
+          markers: [
+            if (route.isNotEmpty)
+              Marker(
+                point: route.first,
+                width: 18,
+                height: 18,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.forest,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white,
+                      width: 2.5,
                     ),
-                  MarkerLayer(
-                    markers: [
-                      for (final marker in _kmMarkers)
-                        Marker(
-                          point: marker.$2,
-                          width: 24,
-                          height: 24,
-                          child: Container(
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: AppColors.asphalt.withValues(alpha: 0.25),
-                              ),
-                            ),
-                            child: Text(
-                              '${marker.$1}',
-                              style: const TextStyle(
-                                color: AppColors.asphalt,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (route.isNotEmpty)
-                        Marker(
-                          point: route.first,
-                          width: 18,
-                          height: 18,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.forest,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white,
-                                width: 2.5,
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (route.isNotEmpty)
-                        Marker(
-                          point: route.last,
-                          width: 26,
-                          height: 26,
-                          child: const Icon(
-                            Icons.flag,
-                            color: AppColors.signOrange,
-                            size: 24,
-                          ),
-                        ),
-                      if (_replayPoint != null &&
-                          (_replaying || _replayController.value > 0))
-                        Marker(
-                          point: _replayPoint!,
-                          width: 30,
-                          height: 30,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.asphalt,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white,
-                                width: 2.5,
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.navigation,
-                              color: Colors.white,
-                              size: 15,
-                            ),
-                          ),
-                        ),
-                    ],
                   ),
-                  const RichAttributionWidget(
-                    attributions: [
-                      TextSourceAttribution(
-                        '© Mapbox © OpenStreetMap',
+                ),
+              ),
+            if (route.isNotEmpty)
+              Marker(
+                point: route.last,
+                width: 26,
+                height: 26,
+                child: const Icon(
+                  Icons.flag,
+                  color: AppColors.signOrange,
+                  size: 24,
+                ),
+              ),
+            if (_replayPoint != null && replayActive)
+              Marker(
+                point: _replayPoint!,
+                width: 30,
+                height: 30,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF9EF01A),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 3),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF9EF01A).withValues(alpha: 0.75),
+                        blurRadius: 14,
+                        spreadRadius: 3,
                       ),
                     ],
                   ),
+                ),
+              ),
+          ],
+        ),
+        const RichAttributionWidget(
+          attributions: [
+            TextSourceAttribution('© Mapbox © OpenStreetMap'),
+          ],
+        ),
+      ],
+    );
+
+    return map;
+  }
+
+  Widget _floatingCircleBtn({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+    double iconSize = 22,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.white,
+        shape: const CircleBorder(),
+        elevation: 4,
+        shadowColor: Colors.black.withValues(alpha: 0.2),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Icon(icon, color: AppColors.asphalt, size: iconSize),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _highlightBanner(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: _openShareStudio,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: AppColors.signOrange.withValues(alpha: 0.28),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: AppColors.signOrange.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.shield_outlined,
+                color: AppColors.signOrange,
+                size: 19,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Telah ditambahkan ke Tahun Olahraga Anda',
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Lihat sorotan & bagikan ke Studio Bagikan',
+                    style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+                  ),
                 ],
               ),
-              Positioned(
-                left: 12,
-                bottom: 12,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.94),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: AppColors.asphalt.withValues(alpha: 0.10),
-                    ),
-                  ),
-                  child: Text(
-                    '${_activity.mode.label} · ${_activity.sourceLabel}',
-                    style: const TextStyle(
-                      color: AppColors.asphalt,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _stravaStatsGrid(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final stats = _stats();
+    Widget cell(_Stat s) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          child: Column(
+            children: [
+              Text(
+                s.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                s.unit.isEmpty ? s.value : '${s.value} ${s.unit}',
+                style: TextStyle(
+                  color: scheme.onSurface,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
           ),
-        ),
-      ),
+        );
+    return Column(
+      children: [
+        for (var row = 0; row < 3; row++)
+          Row(
+            children: [
+              Expanded(child: cell(stats[row * 2])),
+              Expanded(child: cell(stats[row * 2 + 1])),
+            ],
+          ),
+      ],
     );
   }
 

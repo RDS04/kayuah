@@ -55,24 +55,33 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
               Polyline(
                 points: route,
                 strokeWidth: 14,
-                color: const Color(0xFF00F5D4).withValues(alpha: 0.22),
+                color: (_customRouteColor ?? const Color(0xFF00F5D4))
+                    .withValues(alpha: 0.22),
               ),
               Polyline(
                 points: route,
                 strokeWidth: 8,
-                color: const Color(0xFF38BDF8).withValues(alpha: 0.48),
+                color: (_customRouteColor ?? const Color(0xFF38BDF8))
+                    .withValues(alpha: 0.48),
               ),
-              Polyline(
-                points: route,
-                strokeWidth: 4.2,
-                gradientColors: const [
-                  Color(0xFF00F5D4),
-                  Color(0xFF38BDF8),
-                  Color(0xFFA855F7),
-                  Color(0xFFFF4D6D),
-                  Color(0xFFFFBE0B),
-                ],
-              ),
+              if (_customRouteColor == null)
+                Polyline(
+                  points: route,
+                  strokeWidth: 4.2,
+                  gradientColors: const [
+                    Color(0xFF00F5D4),
+                    Color(0xFF38BDF8),
+                    Color(0xFFA855F7),
+                    Color(0xFFFF4D6D),
+                    Color(0xFFFFBE0B),
+                  ],
+                )
+              else
+                Polyline(
+                  points: route,
+                  strokeWidth: 4.2,
+                  color: _customRouteColor!,
+                ),
               Polyline(
                 points: route,
                 strokeWidth: 1.4,
@@ -333,7 +342,7 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
   Widget _verticalRouteStackArtwork() {
     final template = _template;
     final fg = template.foreground;
-    final routeColor = template.accent;
+    final routeColor = _customRouteColor ?? template.accent;
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = (constraints.maxWidth / 340).clamp(0.75, 1.15);
@@ -386,6 +395,7 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
                   color: routeColor,
                   strokeWidth: 4.5 * scale,
                   showMarkers: false,
+                  useRainbowGradient: _customRouteColor == null,
                 ),
               ),
             ),
