@@ -80,9 +80,16 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
       options: MapOptions(
         initialCenter: center,
         initialZoom: 14,
+        minZoom: 4,
+        maxZoom: 19,
         onMapReady: () {
           _mapReady = true;
           _fitRouteToVisibleArea(_sheetExtent, screenSize);
+        },
+        onPositionChanged: (camera, hasGesture) {
+          if (hasGesture) {
+            _inlineZoom = camera.zoom.clamp(4.0, 19.0);
+          }
         },
         initialCameraFit: route.length >= 2
             ? CameraFit.bounds(
@@ -98,9 +105,7 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
       ),
       children: [
         TileLayer(
-          urlTemplate: replayActive
-              ? MapboxConfig.satelliteTileUrl
-              : MapboxConfig.streetsTileUrl,
+          urlTemplate: MapboxConfig.streetsTileUrl,
           userAgentPackageName: 'com.kayuh.kayuh',
           tileProvider: KayuhOfflineTileProvider.instance,
         ),
@@ -199,6 +204,135 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
     );
 
     return map;
+  }
+
+  Widget _buildInlineReplayBar() {
+    final v = _replayController.value.clamp(0.0, 1.0);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F172A).withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.14),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.32),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${formatDistance(_activity.distanceMeters * v)} · '
+                  '${formatDuration((_activity.durationSeconds * v).round())}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              Text(
+                '${(v * 100).round()}%',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.72),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: v,
+              minHeight: 4,
+              backgroundColor: Colors.white.withValues(alpha: 0.18),
+              valueColor: const AlwaysStoppedAnimation(AppColors.signOrange),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _floatingCircleBtn(
+                icon: Icons.close_rounded,
+                tooltip: 'Tutup 3D',
+                onTap: _resetReplay,
+              ),
+              const Spacer(),
+              Material(
+                color: _inline3d
+                    ? AppColors.signOrange
+                    : Colors.white.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(999),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: _toggleInline3d,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    child: Text(
+                      '3D',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Material(
+                color: _speedMultiplier > 1
+                    ? AppColors.signOrange
+                    : Colors.white.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(999),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: _cycleReplaySpeed,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    child: Text(
+                      '${_speedMultiplier}x',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12.5,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              _floatingCircleBtn(
+                icon: _replaying
+                    ? Icons.pause_rounded
+                    : Icons.play_arrow_rounded,
+                tooltip: _replaying ? 'Jeda' : 'Lanjut',
+                onTap: _toggleReplay,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _floatingCircleBtn({

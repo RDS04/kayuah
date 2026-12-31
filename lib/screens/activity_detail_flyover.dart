@@ -25,7 +25,7 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
   bool _playing = true;
   bool _wasPlayingBeforeScrub = false;
   bool _mapReady = false;
-  bool _satellite = true;
+  bool _satellite = false;
   bool _is3d = true;
   int _speedMultiplier = 1;
 
@@ -321,7 +321,7 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
               );
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0E1720),
+      backgroundColor: const Color(0xFFF3EFE6),
       body: Stack(
         fit: StackFit.expand,
         children: [

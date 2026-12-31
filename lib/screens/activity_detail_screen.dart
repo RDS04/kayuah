@@ -46,19 +46,30 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
   late ActivityModel _activity;
   late final AnimationController _replayController;
   late final AnimationController _introController;
+  late final AnimationController _outroController;
   final MapController _mapController = MapController();
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
   bool _replaying = false;
   bool _inIntro = false;
+  bool _inOutro = false;
+  bool _outroExitToNormal = false;
   bool _inline3d = false;
   bool _kudosGiven = false;
   double _sheetExtent = 0.56;
   double _smoothHeading = 0;
   bool _mapReady = false;
+  late final int _baseReplayDurationMs;
+  int _speedMultiplier = 1;
+  double _inlineZoom = 16.0;
   LatLng _introFromCenter = const LatLng(-0.9492, 100.3543);
   double _introFromZoom = 14;
   double _introFromRotation = 0;
+  LatLng _outroFromCenter = const LatLng(-0.9492, 100.3543);
+  double _outroFromZoom = 16;
+  double _outroFromRotation = 0;
+  LatLng _outroToCenter = const LatLng(-0.9492, 100.3543);
+  double _outroToZoom = 13.5;
 
   void _updateState(VoidCallback fn) => setState(fn);
 
@@ -67,14 +78,16 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
     super.initState();
     _activity = widget.activity;
     final km = _activity.distanceMeters / 1000;
+    _baseReplayDurationMs = (36 + km * 5.0).clamp(36, 140).round() * 1000;
     _replayController = AnimationController(
       vsync: this,
-      duration: Duration(seconds: (36 + km * 5.0).clamp(36, 140).round()),
+      duration: Duration(milliseconds: _baseReplayDurationMs),
     )
       ..addListener(_onInlineReplayTick)
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted) {
           setState(() => _replaying = false);
+          _startOutro(exitToNormal: false);
         }
       });
     _introController = AnimationController(
@@ -88,10 +101,37 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
           _replayController.forward();
         }
       });
+    _outroController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    )
+      ..addListener(_onOutroTick)
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted && _inOutro) {
+          final exit = _outroExitToNormal;
+          setState(() {
+            _inOutro = false;
+            _outroExitToNormal = false;
+            if (exit) {
+              _replayController.value = 0;
+              _inline3d = false;
+              _inlineZoom = 15.2;
+              _speedMultiplier = 1;
+            } else {
+              _inlineZoom = _outroToZoom;
+            }
+          });
+          if (exit) {
+            _replayController.duration =
+                Duration(milliseconds: _baseReplayDurationMs);
+          }
+        }
+      });
   }
 
   @override
   void dispose() {
+    _outroController.dispose();
     _introController.dispose();
     _replayController.dispose();
     _mapController.dispose();
@@ -110,7 +150,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
         (to.latitude - _introFromCenter.latitude) * t;
     final lng = _introFromCenter.longitude +
         (to.longitude - _introFromCenter.longitude) * t;
-    final zoom = _introFromZoom + ((_inline3d ? 16.0 : 15.2) - _introFromZoom) * t;
+    final zoom = _introFromZoom + (_inlineZoom - _introFromZoom) * t;
     final targetRot = -_smoothHeading;
     final rotDiff = ((targetRot - _introFromRotation + 540.0) % 360.0) - 180.0;
     final rot = _introFromRotation + rotDiff * t;
@@ -118,6 +158,80 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
       _mapController.moveAndRotate(LatLng(lat, lng), zoom, rot);
     } catch (_) {}
     setState(() {});
+  }
+
+  void _onOutroTick() {
+    if (!mounted || !_inOutro || !_mapReady || _route.isEmpty) return;
+    final t = Curves.easeInOutCubic.transform(_outroController.value);
+    final lat = _outroFromCenter.latitude +
+        (_outroToCenter.latitude - _outroFromCenter.latitude) * t;
+    final lng = _outroFromCenter.longitude +
+        (_outroToCenter.longitude - _outroFromCenter.longitude) * t;
+    final zoom = _outroFromZoom + (_outroToZoom - _outroFromZoom) * t;
+    final rotDiff = ((0.0 - _outroFromRotation + 540.0) % 360.0) - 180.0;
+    final rot = _outroFromRotation + rotDiff * t;
+    try {
+      _mapController.moveAndRotate(LatLng(lat, lng), zoom, rot);
+    } catch (_) {}
+  }
+
+  void _startOutro({required bool exitToNormal}) {
+    if (!_mapReady || _route.length < 2) {
+      if (exitToNormal) {
+        setState(() {
+          _inOutro = false;
+          _outroExitToNormal = false;
+          _replaying = false;
+          _inIntro = false;
+          _replayController.value = 0;
+          _inline3d = false;
+          _inlineZoom = 15.2;
+          _speedMultiplier = 1;
+        });
+        _replayController.duration =
+            Duration(milliseconds: _baseReplayDurationMs);
+      }
+      return;
+    }
+    try {
+      final cam = _mapController.camera;
+      final screenSize = MediaQuery.sizeOf(context);
+      final targetPad = exitToNormal
+          ? EdgeInsets.fromLTRB(
+              36,
+              92,
+              36,
+              (screenSize.height * _sheetExtent) + 28,
+            )
+          : const EdgeInsets.fromLTRB(44, 110, 44, 196);
+      final fitted = CameraFit.bounds(
+        bounds: LatLngBounds.fromPoints(_route),
+        padding: targetPad,
+      ).fit(cam);
+      _outroFromCenter = cam.center;
+      _outroFromZoom = cam.zoom;
+      _outroFromRotation = cam.rotation;
+      _outroToCenter = fitted.center;
+      _outroToZoom = fitted.zoom;
+      setState(() {
+        _inIntro = false;
+        _replaying = false;
+        _inOutro = true;
+        _outroExitToNormal = exitToNormal;
+      });
+      _outroController.forward(from: 0);
+    } catch (_) {
+      if (exitToNormal) {
+        setState(() {
+          _inOutro = false;
+          _outroExitToNormal = false;
+          _replayController.value = 0;
+          _inline3d = false;
+          _speedMultiplier = 1;
+        });
+        _fitRouteToVisibleArea(_sheetExtent, MediaQuery.sizeOf(context));
+      }
+    }
   }
 
   void _onInlineReplayTick() {
@@ -132,14 +246,56 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
     try {
       _mapController.moveAndRotate(
         pt,
-        _inline3d ? 16.0 : 15.2,
+        _inlineZoom,
         -_smoothHeading,
       );
     } catch (_) {}
   }
 
+  void _cycleReplaySpeed() {
+    const speeds = [1, 2, 4, 8];
+    final next = speeds[(speeds.indexOf(_speedMultiplier) + 1) % speeds.length];
+    setState(() => _speedMultiplier = next);
+    _replayController.duration =
+        Duration(milliseconds: (_baseReplayDurationMs / next).round());
+    if (_replaying && !_inIntro && _replayController.value < 1.0) {
+      _replayController.forward(from: _replayController.value);
+    }
+  }
+
+  void _zoomMapBy(double delta) {
+    final next = (_inlineZoom + delta).clamp(4.0, 19.0);
+    setState(() => _inlineZoom = next);
+    if (!_mapReady) return;
+    try {
+      final cam = _mapController.camera;
+      _mapController.moveAndRotate(cam.center, next, cam.rotation);
+    } catch (_) {}
+  }
+
+  void _toggleInline3d() {
+    final next3d = !_inline3d;
+    setState(() {
+      _inline3d = next3d;
+      _inlineZoom = (next3d ? _inlineZoom + 0.8 : _inlineZoom - 0.8)
+          .clamp(4.0, 19.0);
+    });
+    if (!_mapReady) return;
+    try {
+      final cam = _mapController.camera;
+      _mapController.moveAndRotate(cam.center, _inlineZoom, cam.rotation);
+    } catch (_) {}
+  }
+
   void _toggleReplay() {
     if (_route.length < 2) return;
+    if (_inOutro) {
+      _outroController.stop();
+      setState(() {
+        _inOutro = false;
+        _outroExitToNormal = false;
+      });
+    }
     if (_replaying) {
       _introController.stop();
       _replayController.stop();
@@ -154,6 +310,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
     if (startingFresh) {
       _replayController.value = 0;
       _smoothHeading = _targetHeading;
+      _inlineZoom = 16.0;
     }
     setState(() {
       _replaying = true;
@@ -183,16 +340,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
   void _resetReplay() {
     _introController.stop();
     _replayController.stop();
-    _replayController.value = 0;
-    setState(() {
-      _inIntro = false;
-      _replaying = false;
-      _inline3d = false;
-    });
-    try {
-      _mapController.rotate(0);
-    } catch (_) {}
-    _fitRouteToVisibleArea(_sheetExtent, MediaQuery.sizeOf(context));
+    _startOutro(exitToNormal: true);
   }
 
   Future<void> _savePhotoPath(String? photoPath) async {
@@ -256,12 +404,16 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
         : route[route.length ~/ 2];
     final splits = _splits;
     final screenSize = MediaQuery.sizeOf(context);
-    final flyoverMode = _replaying || _inIntro || _replayController.value > 0;
+    final flyoverMode = _replaying ||
+        _inIntro ||
+        (_inOutro && !_outroExitToNormal) ||
+        (_replayController.value > 0 && !_outroExitToNormal);
     final sheetBottom = flyoverMode ? 0.0 : screenSize.height * _sheetExtent;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0B131E),
+      backgroundColor: const Color(0xFFF3EFE6),
       body: Stack(
+        fit: StackFit.expand,
         children: [
           Positioned.fill(
             child: _fullScreenDetailMap(
@@ -292,81 +444,129 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
                 ),
               ),
             ),
-          // Tombol atas melayang: mode normal vs mode Strava 3D Flyover
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: flyoverMode
-                  ? Row(
-                      children: [
-                        _floatingCircleBtn(
-                          icon: Icons.close_rounded,
-                          tooltip: 'Tutup 3D',
-                          onTap: _resetReplay,
-                        ),
-                        const Spacer(),
-                        RichText(
+          // Tombol atas melayang: selalu menempel di atas (tidak ikut ke tengah)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: flyoverMode
+                    ? Center(
+                        child: RichText(
                           text: const TextSpan(
-                            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, letterSpacing: 1.8, color: Colors.white),
+                            style: TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.8,
+                              color: Colors.white,
+                              shadows: [
+                                Shadow(
+                                  color: Color(0x88000000),
+                                  blurRadius: 8,
+                                ),
+                              ],
+                            ),
                             children: [
                               TextSpan(text: 'KA'),
-                              TextSpan(text: 'Y', style: TextStyle(color: AppColors.signOrange)),
+                              TextSpan(
+                                text: 'Y',
+                                style: TextStyle(color: AppColors.signOrange),
+                              ),
                               TextSpan(text: 'UA'),
-                              TextSpan(text: 'H', style: TextStyle(color: AppColors.signOrange)),
+                              TextSpan(
+                                text: 'H',
+                                style: TextStyle(color: AppColors.signOrange),
+                              ),
                             ],
                           ),
                         ),
-                        const Spacer(),
-                        Material(
-                          color: _inline3d ? AppColors.signOrange : Colors.white,
-                          borderRadius: BorderRadius.circular(999),
-                          elevation: 4,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(999),
-                            onTap: () => setState(() => _inline3d = !_inline3d),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              child: Text(
-                                '3D',
-                                style: TextStyle(
-                                  color: _inline3d ? Colors.white : AppColors.asphalt,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
+                      )
+                    : Row(
+                        children: [
+                          _floatingCircleBtn(
+                            icon: Icons.chevron_left_rounded,
+                            iconSize: 28,
+                            tooltip: 'Kembali',
+                            onTap: () => Navigator.of(context).pop(),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        _floatingCircleBtn(
-                          icon: _replaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                          tooltip: _replaying ? 'Jeda' : 'Lanjut',
-                          onTap: _toggleReplay,
-                        ),
-                      ],
-                    )
-                  : Row(
+                          const Spacer(),
+                          _floatingCircleBtn(
+                            icon: Icons.bookmark_border_rounded,
+                            tooltip: 'Studio Bagikan',
+                            onTap: _openShareStudio,
+                          ),
+                          const SizedBox(width: 10),
+                          _floatingCircleBtn(
+                            icon: Icons.share_outlined,
+                            tooltip: 'Bagikan',
+                            onTap: _openShareStudio,
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+          // Tombol Zoom In / Out di sisi kanan dengan animasi masuk/keluar halus
+          Positioned(
+            right: 16,
+            bottom: 138,
+            child: SafeArea(
+              top: false,
+              child: IgnorePointer(
+                ignoring: !flyoverMode,
+                child: AnimatedOpacity(
+                  opacity: flyoverMode ? 1 : 0,
+                  duration: const Duration(milliseconds: 360),
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedSlide(
+                    offset: flyoverMode ? Offset.zero : const Offset(0.35, 0),
+                    duration: const Duration(milliseconds: 380),
+                    curve: Curves.easeOutCubic,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         _floatingCircleBtn(
-                          icon: Icons.chevron_left_rounded,
-                          iconSize: 28,
-                          tooltip: 'Kembali',
-                          onTap: () => Navigator.of(context).pop(),
+                          icon: Icons.add_rounded,
+                          tooltip: 'Perbesar peta',
+                          onTap: () => _zoomMapBy(1.0),
                         ),
-                        const Spacer(),
+                        const SizedBox(height: 10),
                         _floatingCircleBtn(
-                          icon: Icons.bookmark_border_rounded,
-                          tooltip: 'Studio Bagikan',
-                          onTap: _openShareStudio,
-                        ),
-                        const SizedBox(width: 10),
-                        _floatingCircleBtn(
-                          icon: Icons.share_outlined,
-                          tooltip: 'Bagikan',
-                          onTap: _openShareStudio,
+                          icon: Icons.remove_rounded,
+                          tooltip: 'Perkecil peta',
+                          onTap: () => _zoomMapBy(-1.0),
                         ),
                       ],
                     ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // Kontrol bawah dengan animasi slide & fade in/out
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 14,
+            child: SafeArea(
+              top: false,
+              child: IgnorePointer(
+                ignoring: !flyoverMode,
+                child: AnimatedOpacity(
+                  opacity: flyoverMode ? 1 : 0,
+                  duration: const Duration(milliseconds: 360),
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedSlide(
+                    offset: flyoverMode ? Offset.zero : const Offset(0, 0.32),
+                    duration: const Duration(milliseconds: 420),
+                    curve: Curves.easeOutCubic,
+                    child: _buildInlineReplayBar(),
+                  ),
+                ),
+              ),
             ),
           ),
           // Tombol Start / Play di pojok kiri bawah (sembunyi saat flyover penuh)
