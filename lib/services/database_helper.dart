@@ -21,7 +21,7 @@ class DatabaseHelper {
     final dir = await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'kayuh.db'),
-      version: 6,
+      version: 7,
       onCreate: (db, version) async {
         await _createActivitiesTable(db);
         await _createMetaTable(db);
@@ -58,8 +58,8 @@ class DatabaseHelper {
         if (oldVersion < 5) {
           await _createMessagesTable(db);
         }
-        if (oldVersion < 6) {
-          // Bersihkan cache tile OSM lama agar tile Mapbox kustom baru dimuat ulang.
+        if (oldVersion < 7) {
+          // Bersihkan cache tile OSM/Mapbox lama agar style Mapbox terbaru dimuat ulang.
           await db.delete('map_tiles');
         }
       },

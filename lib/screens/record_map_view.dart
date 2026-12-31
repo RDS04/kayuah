@@ -96,10 +96,38 @@ extension _RecordMapView on _RecordScreenState {
                                     if (route.length > 1)
                                       PolylineLayer(
                                         polylines: [
+                                          // Halo neon luar
                                           Polyline(
                                             points: route,
-                                            strokeWidth: 6,
-                                            color: AppColors.leaf,
+                                            strokeWidth: 16,
+                                            color: const Color(0xFF00F5D4)
+                                                .withValues(alpha: 0.22),
+                                          ),
+                                          // Lapisan neon tengah
+                                          Polyline(
+                                            points: route,
+                                            strokeWidth: 9,
+                                            color: const Color(0xFF00E5FF)
+                                                .withValues(alpha: 0.48),
+                                          ),
+                                          // Inti rute neon gradasi warna
+                                          Polyline(
+                                            points: route,
+                                            strokeWidth: 4.5,
+                                            gradientColors: const [
+                                              Color(0xFF00F5D4),
+                                              Color(0xFF38BDF8),
+                                              Color(0xFFA855F7),
+                                              Color(0xFFFF4D6D),
+                                              Color(0xFFFFBE0B),
+                                            ],
+                                          ),
+                                          // Filamen cahaya putih di tengah
+                                          Polyline(
+                                            points: route,
+                                            strokeWidth: 1.6,
+                                            color: Colors.white
+                                                .withValues(alpha: 0.72),
                                           ),
                                         ],
                                       ),

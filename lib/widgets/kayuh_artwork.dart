@@ -339,39 +339,78 @@ class RoutePainter extends CustomPainter {
     }
 
     if (points.length == 1) {
-      canvas.drawCircle(mapPoint(points.first), strokeWidth, Paint()..color = color);
+      final pt = mapPoint(points.first);
+      canvas.drawCircle(pt, strokeWidth * 1.6, Paint()..color = color.withValues(alpha: 0.28));
+      canvas.drawCircle(pt, strokeWidth, Paint()..color = color);
       return;
     }
-    final path = Path()..moveTo(mapPoint(points.first).dx, mapPoint(points.first).dy);
-    for (final p in points.skip(1)) {
-      final o = mapPoint(p);
-      path.lineTo(o.dx, o.dy);
+
+    final mapped = points.map(mapPoint).toList();
+    final path = Path()..moveTo(mapped.first.dx, mapped.first.dy);
+    if (mapped.length == 2) {
+      path.lineTo(mapped.last.dx, mapped.last.dy);
+    } else {
+      for (var i = 1; i < mapped.length - 1; i++) {
+        final p1 = mapped[i];
+        final p2 = mapped[i + 1];
+        final mid = Offset((p1.dx + p2.dx) / 2, (p1.dy + p2.dy) / 2);
+        path.quadraticBezierTo(p1.dx, p1.dy, mid.dx, mid.dy);
+      }
+      path.lineTo(mapped.last.dx, mapped.last.dy);
     }
+
+    final rect = Rect.fromLTWH(offsetX, offsetY, math.max(drawnW, 1), math.max(drawnH, 1));
+    final neonShader = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        const Color(0xFF00F5D4),
+        const Color(0xFF38BDF8),
+        color,
+        const Color(0xFFFFBE0B),
+      ],
+    ).createShader(rect);
+
+    // 1. Halo neon luar lembut
     canvas.drawPath(
       path,
       Paint()
-        ..color = color
+        ..color = color.withValues(alpha: 0.26)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
+        ..strokeWidth = strokeWidth * 2.6
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, strokeWidth * 0.9),
+    );
+    // 2. Lapisan neon tengah
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = neonShader
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth * 1.15
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
+    // 3. Filamen cahaya inti
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.72)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.0, strokeWidth * 0.34)
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+
     if (showMarkers) {
-      canvas.drawCircle(
-        mapPoint(points.first),
-        strokeWidth * 0.95,
-        Paint()..color = AppColors.forest,
-      );
-      canvas.drawCircle(
-        mapPoint(points.last),
-        strokeWidth * 0.95,
-        Paint()..color = AppColors.signOrange,
-      );
-      canvas.drawCircle(
-        mapPoint(points.last),
-        strokeWidth * 0.42,
-        Paint()..color = Colors.white,
-      );
+      final start = mapped.first;
+      final end = mapped.last;
+      canvas.drawCircle(start, strokeWidth * 1.45, Paint()..color = const Color(0xFF00F5D4).withValues(alpha: 0.32));
+      canvas.drawCircle(start, strokeWidth * 0.9, Paint()..color = const Color(0xFF00F5D4));
+      canvas.drawCircle(end, strokeWidth * 1.55, Paint()..color = AppColors.signOrange.withValues(alpha: 0.34));
+      canvas.drawCircle(end, strokeWidth * 0.95, Paint()..color = AppColors.signOrange);
+      canvas.drawCircle(end, strokeWidth * 0.42, Paint()..color = Colors.white);
     }
   }
 

@@ -40,13 +40,13 @@ extension ActivityModeX on ActivityMode {
   bool get isVehicle =>
       this == ActivityMode.motor || this == ActivityMode.mobil;
 
-  /// Perkiraan MET untuk estimasi kalori mode non-kendaraan.
+  /// Perkiraan MET untuk estimasi kalori di semua mode gerak.
   double get met => switch (this) {
         ActivityMode.sepeda => 8.0,
         ActivityMode.lari => 9.8,
         ActivityMode.jalan => 3.5,
-        ActivityMode.motor => 0,
-        ActivityMode.mobil => 0,
+        ActivityMode.motor => 2.0,
+        ActivityMode.mobil => 1.4,
       };
 
   /// Perkiraan konsumsi BBM kendaraan.
@@ -60,7 +60,7 @@ extension ActivityModeX on ActivityMode {
     required double weightKg,
     required int durationSeconds,
   }) {
-    if (isVehicle || durationSeconds <= 0) return 0;
+    if (durationSeconds <= 0) return 0;
     return met * weightKg * durationSeconds / 3600;
   }
 
@@ -73,7 +73,9 @@ extension ActivityModeX on ActivityMode {
     return switch (this) {
       ActivityMode.lari => distanceMeters / 0.9,
       ActivityMode.jalan => distanceMeters / 0.75,
-      _ => 0,
+      ActivityMode.sepeda => distanceMeters / 2.2,
+      ActivityMode.motor => distanceMeters / 4.5,
+      ActivityMode.mobil => distanceMeters / 6.0,
     };
   }
 }

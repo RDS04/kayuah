@@ -54,8 +54,29 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
             polylines: [
               Polyline(
                 points: route,
-                strokeWidth: 4.5,
-                color: AppColors.signOrange,
+                strokeWidth: 14,
+                color: const Color(0xFF00F5D4).withValues(alpha: 0.22),
+              ),
+              Polyline(
+                points: route,
+                strokeWidth: 8,
+                color: const Color(0xFF38BDF8).withValues(alpha: 0.48),
+              ),
+              Polyline(
+                points: route,
+                strokeWidth: 4.2,
+                gradientColors: const [
+                  Color(0xFF00F5D4),
+                  Color(0xFF38BDF8),
+                  Color(0xFFA855F7),
+                  Color(0xFFFF4D6D),
+                  Color(0xFFFFBE0B),
+                ],
+              ),
+              Polyline(
+                points: route,
+                strokeWidth: 1.4,
+                color: Colors.white.withValues(alpha: 0.75),
               ),
             ],
           ),

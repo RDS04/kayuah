@@ -16,6 +16,7 @@ import '../services/mapbox_config.dart';
 import '../services/offline_tile_provider.dart';
 import '../services/settings_service.dart';
 import '../services/social_service.dart';
+import '../services/step_monitor_service.dart';
 import '../services/weather_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
@@ -64,6 +65,7 @@ class HomeScreenState extends State<HomeScreen>
   DateTime _selectedDay = dateOnly(DateTime.now());
   bool _loading = true;
   bool _perangkatTerhubung = false;
+  BackgroundStepStats _bgStepStats = const BackgroundStepStats();
   final Set<int> _likedIds = <int>{};
   late final AnimationController _healthSweepController;
 
@@ -85,6 +87,7 @@ class HomeScreenState extends State<HomeScreen>
     KayuhBleService.instance.addListener(_onBleChanged);
     unawaited(SocialService.instance.load());
     unawaited(AppUpdateService.instance.checkForUpdate(silent: true));
+    unawaited(StepMonitorService.instance.startMonitor());
   }
 
   void _onBleChanged() {
@@ -170,6 +173,7 @@ class HomeScreenState extends State<HomeScreen>
       else
         Future<Map<String, dynamic>?>.value(null),
     ]);
+    final bgStats = await StepMonitorService.instance.fetchTodayStats();
     if (!mounted) return;
     final localMsgs = results[2] as List<Map<String, dynamic>>;
     final followData = results[3] as Map<String, dynamic>?;
@@ -177,6 +181,7 @@ class HomeScreenState extends State<HomeScreen>
     final rawFollowers = (followData?['followers'] as List?) ?? const [];
     final rawRemoteMsgs = (msgData?['messages'] as List?) ?? const [];
     setState(() {
+      _bgStepStats = bgStats;
       _activities = results[0] as List<ActivityModel>;
       _weekStats = results[1] as List<DailyStat>;
       _followers = rawFollowers
@@ -241,7 +246,8 @@ class HomeScreenState extends State<HomeScreen>
   }
 
   DailyStat _statFor(DateTime date) {
-    if (date.isAfter(dateOnly(DateTime.now()))) {
+    final today = dateOnly(DateTime.now());
+    if (date.isAfter(today)) {
       return DailyStat(date: date, calories: 0, steps: 0, activeMinutes: 0);
     }
 
@@ -249,15 +255,23 @@ class HomeScreenState extends State<HomeScreen>
     var steps = 0.0;
     var activeMinutes = 0.0;
     for (final activity in _activities) {
-      if (activity.isExample ||
-          activity.isVehicle ||
-          !isSameDay(activity.startTime, date)) {
+      if (activity.isExample || !isSameDay(activity.startTime, date)) {
         continue;
       }
       calories += activity.caloriesForWeight(widget.settings.currentWeightKg);
       steps += activity.mode.estimatedStepsFor(activity.distanceMeters);
       activeMinutes += activity.durationSeconds / 60;
     }
+
+    if (isSameDay(date, today) && _bgStepStats.steps > 0) {
+      final extraSteps = math.max(0.0, _bgStepStats.steps - steps);
+      steps = math.max(steps, _bgStepStats.steps.toDouble());
+      if (extraSteps > 0) {
+        calories += extraSteps * 0.04;
+        activeMinutes += extraSteps / 100.0;
+      }
+    }
+
     return DailyStat(
       date: date,
       calories: calories,
@@ -271,9 +285,7 @@ class HomeScreenState extends State<HomeScreen>
     var totalDistance = 0.0;
     var totalSeconds = 0;
     for (final activity in _activities) {
-      if (activity.isExample ||
-          activity.isVehicle ||
-          !isSameDay(activity.startTime, date)) {
+      if (activity.isExample || !isSameDay(activity.startTime, date)) {
         continue;
       }
       totalDistance += activity.distanceMeters;

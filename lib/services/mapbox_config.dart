@@ -7,7 +7,7 @@ class MapboxConfig {
     defaultValue: '',
   );
 
-  static const String customStyleId = 'pirex/c1sp8h07dsq1g5zhpqyezyo28';
+  static const String customStyleId = 'pirex/ch11kigcl4fe2odgzhosoynst';
 
   static const String streetsTileUrl =
       'https://api.mapbox.com/styles/v1/$customStyleId/tiles/256/{z}/{x}/{y}@2x?access_token=$accessToken';

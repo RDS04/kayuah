@@ -25,8 +25,8 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
   bool _playing = true;
   bool _wasPlayingBeforeScrub = false;
   bool _mapReady = false;
-  bool _satellite = false;
-  bool _is3d = false;
+  bool _satellite = true;
+  bool _is3d = true;
   int _speedMultiplier = 1;
 
   @override
@@ -238,16 +238,14 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
                                   .withValues(alpha: 0.28),
                             ),
                             if (traveled.length > 1) ...[
-                              Polyline(
-                                points: traveled,
-                                strokeWidth: 9.0,
-                                color: Colors.black.withValues(alpha: 0.65),
-                              ),
-                              Polyline(
-                                points: traveled,
-                                strokeWidth: 6.0,
-                                color: AppColors.signOrange,
-                              ),
+                      Polyline(points: traveled, strokeWidth: 16, color: const Color(0xFF00F5D4).withValues(alpha: 0.24)),
+                      Polyline(points: traveled, strokeWidth: 9, color: const Color(0xFF38BDF8).withValues(alpha: 0.50)),
+                      Polyline(
+                        points: traveled,
+                        strokeWidth: 4.8,
+                        gradientColors: const [Color(0xFF00F5D4), Color(0xFF38BDF8), Color(0xFFA855F7), Color(0xFFFF4D6D), Color(0xFFFFBE0B)],
+                      ),
+                      Polyline(points: traveled, strokeWidth: 1.6, color: Colors.white.withValues(alpha: 0.78)),
                             ],
                           ],
                         );
@@ -278,24 +276,41 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
                           if (curr != null)
                             Marker(
                               point: curr,
-                              width: 26,
-                              height: 26,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: AppColors.signOrange,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 3.5,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black
-                                          .withValues(alpha: 0.45),
-                                      blurRadius: 8,
+                              width: 110,
+                              height: 64,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.82),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(color: const Color(0xFF00F5D4).withValues(alpha: 0.7)),
                                     ),
-                                  ],
-                                ),
+                                    child: Text(
+                                      '+${formatDistance(widget.activity.distanceMeters * _controller.value)}',
+                                      style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w900),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Container(
+                                    width: 22,
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.signOrange,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.white, width: 3),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFF00F5D4).withValues(alpha: 0.8),
+                                          blurRadius: 12,
+                                          spreadRadius: 2,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                         ],
@@ -320,10 +335,10 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
                   return Transform(
                     alignment: Alignment.center,
                     transform: Matrix4.identity()
-                      ..setEntry(3, 2, 0.0010)
-                      ..rotateX(-0.28 * tilt),
+                      ..setEntry(3, 2, 0.0012)
+                      ..rotateX(-0.36 * tilt),
                     child: Transform.scale(
-                      scale: 1.0 + 0.22 * tilt,
+                      scale: 1.0 + 0.28 * tilt,
                       child: child,
                     ),
                   );
@@ -365,33 +380,18 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
                         backgroundColor: Colors.white,
                         child: IconButton(
                           onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(
-                            Icons.close,
-                            color: AppColors.asphalt,
-                            size: 20,
-                          ),
+                          icon: const Icon(Icons.close, color: AppColors.asphalt, size: 20),
                         ),
                       ),
                       const Spacer(),
                       RichText(
                         text: const TextSpan(
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.5,
-                            color: Colors.white,
-                          ),
+                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1.5, color: Colors.white),
                           children: [
                             TextSpan(text: 'KA'),
-                            TextSpan(
-                              text: 'Y',
-                              style: TextStyle(color: AppColors.signOrange),
-                            ),
+                            TextSpan(text: 'Y', style: TextStyle(color: AppColors.signOrange)),
                             TextSpan(text: 'UA'),
-                            TextSpan(
-                              text: 'H',
-                              style: TextStyle(color: AppColors.signOrange),
-                            ),
+                            TextSpan(text: 'H', style: TextStyle(color: AppColors.signOrange)),
                           ],
                         ),
                       ),
@@ -404,11 +404,7 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
                           onPressed: () => setState(() => _is3d = !_is3d),
                           icon: Text(
                             '3D',
-                            style: TextStyle(
-                              color: _is3d ? Colors.white : AppColors.asphalt,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 12,
-                            ),
+                            style: TextStyle(color: _is3d ? Colors.white : AppColors.asphalt, fontWeight: FontWeight.w900, fontSize: 12),
                           ),
                         ),
                       ),
@@ -418,13 +414,8 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
                         backgroundColor: Colors.white,
                         child: IconButton(
                           tooltip: _satellite ? 'Peta jalan' : 'Peta satelit',
-                          onPressed: () =>
-                              setState(() => _satellite = !_satellite),
-                          icon: Icon(
-                            _satellite ? Icons.map_outlined : Icons.layers,
-                            color: AppColors.asphalt,
-                            size: 19,
-                          ),
+                          onPressed: () => setState(() => _satellite = !_satellite),
+                          icon: Icon(_satellite ? Icons.map_outlined : Icons.layers, color: AppColors.asphalt, size: 19),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -433,14 +424,48 @@ class _FullScreen3DFlyoverPageState extends State<_FullScreen3DFlyoverPage>
                         backgroundColor: Colors.white,
                         child: IconButton(
                           onPressed: _togglePlayPause,
-                          icon: Icon(
-                            _playing ? Icons.pause : Icons.play_arrow,
-                            color: AppColors.asphalt,
-                            size: 20,
-                          ),
+                          icon: Icon(_playing ? Icons.pause : Icons.play_arrow, color: AppColors.asphalt, size: 20),
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 10),
+                  AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, _) {
+                      final liveDist =
+                          widget.activity.distanceMeters * _controller.value;
+                      return Column(
+                        children: [
+                          Text(
+                            formatDistance(liveDist),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 36,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.8,
+                              shadows: [Shadow(color: Colors.black54, blurRadius: 12)],
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${widget.activity.title} · ${formatDateTime(widget.activity.startTime)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 13, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            width: 34,
+                            height: 3.5,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(99),
+                              gradient: const LinearGradient(colors: [Color(0xFF00F5D4), AppColors.signOrange]),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                   const Spacer(),
                   _buildFlyoverBottomBar(),
