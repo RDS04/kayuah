@@ -179,18 +179,18 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
             if (_replayPoint != null && replayActive)
               Marker(
                 point: _replayPoint!,
-                width: 30,
-                height: 30,
+                width: 14,
+                height: 14,
                 child: Container(
                   decoration: BoxDecoration(
                     color: const Color(0xFF9EF01A),
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
+                    border: Border.all(color: Colors.white, width: 1.8),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF9EF01A).withValues(alpha: 0.75),
-                        blurRadius: 14,
-                        spreadRadius: 3,
+                        color: const Color(0xFF9EF01A).withValues(alpha: 0.7),
+                        blurRadius: 7,
+                        spreadRadius: 1.2,
                       ),
                     ],
                   ),

@@ -89,7 +89,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted) {
           setState(() => _replaying = false);
-          _startOutro(exitToNormal: false);
+          _startOutro(exitToNormal: true);
         }
       });
     _introController = AnimationController(
@@ -105,7 +105,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
       });
     _outroController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1500),
+      duration: const Duration(milliseconds: 2200),
     )
       ..addListener(_onOutroTick)
       ..addStatusListener((status) {
@@ -220,6 +220,9 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
         _replaying = false;
         _inOutro = true;
         _outroExitToNormal = exitToNormal;
+        if (exitToNormal) {
+          _inline3d = false;
+        }
       });
       _outroController.forward(from: 0);
     } catch (_) {
