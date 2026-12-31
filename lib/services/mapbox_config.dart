@@ -9,7 +9,7 @@ class MapboxConfig {
 
   static bool get hasToken => accessToken.trim().isNotEmpty;
 
-  static const String customStyleId = 'pirex/ch11kigcl4fe2odgzhosoynst';
+  static const String customStyleId = 'pirex/c1rm0b9glfmepntk9voqs5tjm';
 
   static String get streetsTileUrl => hasToken
       ? 'https://api.mapbox.com/styles/v1/$customStyleId/tiles/256/{z}/{x}/{y}@2x?access_token=$accessToken'
