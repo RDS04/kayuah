@@ -105,7 +105,10 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
       ),
       children: [
         TileLayer(
-          urlTemplate: MapboxConfig.streetsTileUrl,
+          key: ValueKey(_inlineSatellite ? 'sat' : 'street'),
+          urlTemplate: _inlineSatellite
+              ? MapboxConfig.satelliteTileUrl
+              : MapboxConfig.streetsTileUrl,
           userAgentPackageName: 'com.kayuh.kayuh',
           tileProvider: KayuhOfflineTileProvider.instance,
         ),
@@ -203,134 +206,198 @@ extension _ActivityDetailMap on _ActivityDetailScreenState {
       ],
     );
 
-    return map;
+    final targetTilt = (replayActive && _inline3d) ? 1.0 : 0.0;
+    return ClipRect(
+      child: ColoredBox(
+        color: _inlineSatellite
+            ? const Color(0xFF0B1628)
+            : const Color(0xFFDFE6EE),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: targetTilt),
+          duration: const Duration(milliseconds: 520),
+          curve: Curves.easeInOutCubic,
+          builder: (context, tilt, child) {
+            if (tilt <= 0.001) return child!;
+            final mapScale = 1.0 + 0.90 * tilt;
+            final matrix = Matrix4.identity()
+              ..setEntry(3, 2, 0.00080 * tilt)
+              ..rotateX(-0.82 * tilt)
+              ..scaleByDouble(mapScale, mapScale, 1.0, 1.0);
+            final boxW = screenSize.width * (1.0 + 0.42 * tilt);
+            final boxH = screenSize.height * (1.0 + 0.42 * tilt);
+            return OverflowBox(
+              alignment: Alignment.center,
+              minWidth: boxW,
+              maxWidth: boxW,
+              minHeight: boxH,
+              maxHeight: boxH,
+              child: Transform(
+                alignment: Alignment.center,
+                transform: matrix,
+                child: child,
+              ),
+            );
+          },
+          child: map,
+        ),
+      ),
+    );
   }
 
   Widget _buildInlineReplayBar() {
     final v = _replayController.value.clamp(0.0, 1.0);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A).withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.14),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.32),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${formatDistance(_activity.distanceMeters * v)} · '
-                  '${formatDuration((_activity.durationSeconds * v).round())}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-              Text(
-                '${(v * 100).round()}%',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.72),
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: v,
-              minHeight: 4,
-              backgroundColor: Colors.white.withValues(alpha: 0.18),
-              valueColor: const AlwaysStoppedAnimation(AppColors.signOrange),
+    final isSat = _inlineSatellite;
+    final glassFill = isSat
+        ? const Color(0xFF0F172A).withValues(alpha: 0.36)
+        : Colors.white.withValues(alpha: 0.38);
+    final glassBorder = isSat
+        ? Colors.white.withValues(alpha: 0.28)
+        : Colors.white.withValues(alpha: 0.72);
+    final primaryText = isSat ? Colors.white : AppColors.asphalt;
+    final mutedText = isSat
+        ? Colors.white.withValues(alpha: 0.78)
+        : AppColors.asphalt.withValues(alpha: 0.72);
+    final chipIdleBg = isSat
+        ? Colors.white.withValues(alpha: 0.18)
+        : AppColors.asphalt.withValues(alpha: 0.10);
+    final progressBg = isSat
+        ? Colors.white.withValues(alpha: 0.22)
+        : AppColors.asphalt.withValues(alpha: 0.14);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            color: glassFill,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: glassBorder,
+              width: 1.2,
             ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              _floatingCircleBtn(
-                icon: Icons.close_rounded,
-                tooltip: 'Tutup 3D',
-                onTap: _resetReplay,
-              ),
-              const Spacer(),
-              Material(
-                color: _inline3d
-                    ? AppColors.signOrange
-                    : Colors.white.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(999),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(999),
-                  onTap: _toggleInline3d,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    child: Text(
-                      '3D',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Material(
-                color: _speedMultiplier > 1
-                    ? AppColors.signOrange
-                    : Colors.white.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(999),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(999),
-                  onTap: _cycleReplaySpeed,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    child: Text(
-                      '${_speedMultiplier}x',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 12.5,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const Spacer(),
-              _floatingCircleBtn(
-                icon: _replaying
-                    ? Icons.pause_rounded
-                    : Icons.play_arrow_rounded,
-                tooltip: _replaying ? 'Jeda' : 'Lanjut',
-                onTap: _toggleReplay,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isSat ? 0.24 : 0.10),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
-        ],
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${formatDistance(_activity.distanceMeters * v)} · '
+                      '${formatDuration((_activity.durationSeconds * v).round())}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: primaryText,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${(v * 100).round()}%',
+                    style: TextStyle(
+                      color: mutedText,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: v,
+                  minHeight: 4,
+                  backgroundColor: progressBg,
+                  valueColor:
+                      const AlwaysStoppedAnimation(AppColors.signOrange),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _floatingCircleBtn(
+                    icon: Icons.close_rounded,
+                    tooltip: 'Tutup 3D',
+                    onTap: _resetReplay,
+                  ),
+                  const Spacer(),
+                  Material(
+                    color: _inline3d ? AppColors.signOrange : chipIdleBg,
+                    borderRadius: BorderRadius.circular(999),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: _toggleInline3d,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Text(
+                          '3D',
+                          style: TextStyle(
+                            color: _inline3d ? Colors.white : primaryText,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Material(
+                    color: _speedMultiplier > 1
+                        ? AppColors.signOrange
+                        : chipIdleBg,
+                    borderRadius: BorderRadius.circular(999),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: _cycleReplaySpeed,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Text(
+                          '${_speedMultiplier}x',
+                          style: TextStyle(
+                            color: _speedMultiplier > 1
+                                ? Colors.white
+                                : primaryText,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12.5,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  _floatingCircleBtn(
+                    icon: _replaying
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                    tooltip: _replaying ? 'Jeda' : 'Lanjut',
+                    onTap: _toggleReplay,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

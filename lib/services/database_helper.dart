@@ -234,6 +234,12 @@ class DatabaseHelper {
     await db.delete('map_tiles', where: 'area_id = ?', whereArgs: [areaId]);
   }
 
+  Future<void> clearAllMapTiles() async {
+    if (kIsWeb) return;
+    final db = await database;
+    await db.delete('map_tiles');
+  }
+
   Future<int> insertMessage({
     required String type,
     required String title,

@@ -408,7 +408,7 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
                     _kayuahBrand(
                       fontSize: 19 * scale,
                       baseColor: fg,
-                      accentColor: routeColor,
+                      accentColor: AppColors.signOrange,
                     ),
                     SizedBox(height: 10 * scale),
                     metric('Jarak', formatDistance(_activity.distanceMeters)),

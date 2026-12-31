@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'database_helper.dart';
 import 'mapbox_config.dart';
@@ -21,6 +22,29 @@ class KayuhOfflineTileProvider extends TileProvider {
   static final LinkedHashMap<String, Uint8List> _memCache =
       LinkedHashMap<String, Uint8List>();
   static const int _maxMemEntries = 300;
+  static const String _prefStyleKey = 'mapbox_cached_style_id';
+  static Future<void>? _styleSyncFuture;
+
+  /// Hapus cache tile lama di SQLite bila style Mapbox berubah
+  /// agar tile OpenStreetMap / style lama tidak terus muncul.
+  static Future<void> ensureStyleCacheSynced() {
+    return _styleSyncFuture ??= _syncStyleCache();
+  }
+
+  static Future<void> _syncStyleCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final activeStyle = MapboxConfig.hasToken
+          ? MapboxConfig.customStyleId
+          : 'osm-default';
+      final savedStyle = prefs.getString(_prefStyleKey);
+      if (savedStyle != activeStyle) {
+        _memCache.clear();
+        await DatabaseHelper.instance.clearAllMapTiles();
+        await prefs.setString(_prefStyleKey, activeStyle);
+      }
+    } catch (_) {}
+  }
 
   /// PNG transparan 1x1 valid agar flutter_map tidak error saat offline.
   static final Uint8List _offlineFallbackPng = Uint8List.fromList(const [
@@ -82,6 +106,7 @@ class KayuhOfflineTileProvider extends TileProvider {
     required int y,
     required String areaId,
   }) async {
+    await ensureStyleCacheSynced();
     final key = 'mb:${MapboxConfig.customStyleId}:$z/$x/$y';
     final cached = await DatabaseHelper.instance.getMapTile(z, x, y);
     if (cached != null) {
@@ -162,6 +187,10 @@ class _OfflineTileImageProvider
   }
 
   Future<ui.Codec> _loadAsync(ImageDecoderCallback decode) async {
+    if (useSqlite) {
+      await KayuhOfflineTileProvider.ensureStyleCacheSynced();
+    }
+
     final mem = KayuhOfflineTileProvider._memCache[_cacheKey];
     if (mem != null) {
       final buffer = await ui.ImmutableBuffer.fromUint8List(mem);
@@ -179,23 +208,29 @@ class _OfflineTileImageProvider
       } catch (_) {}
     }
 
+    final isSatellite = url.contains('satellite') || url.contains('World_Imagery');
     final urls = <String>[
       url,
-      if (!url.contains('openstreetmap.org'))
+      if (!isSatellite && !url.contains('openstreetmap.org'))
         'https://tile.openstreetmap.org/$z/$x/$y.png',
     ];
     for (final candidate in urls) {
+      final isPrimary = candidate == url;
       try {
         final response = await http
             .get(Uri.parse(candidate), headers: {'User-Agent': 'com.kayuh.app/1.0'})
             .timeout(const Duration(seconds: 8));
         if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
           final bytes = response.bodyBytes;
-          KayuhOfflineTileProvider.putInMemory(_cacheKey, bytes);
-          if (useSqlite) {
-            DatabaseHelper.instance
-                .saveMapTile(z: z, x: x, y: y, bytes: bytes, areaId: 'auto')
-                .ignore();
+          // Hanya simpan ke cache memori & SQLite jika berasal dari URL utama
+          // (style Mapbox asli), agar tile fallback OSM tidak mengotori cache.
+          if (isPrimary) {
+            KayuhOfflineTileProvider.putInMemory(_cacheKey, bytes);
+            if (useSqlite) {
+              DatabaseHelper.instance
+                  .saveMapTile(z: z, x: x, y: y, bytes: bytes, areaId: 'auto')
+                  .ignore();
+            }
           }
           final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
           return await decode(buffer);

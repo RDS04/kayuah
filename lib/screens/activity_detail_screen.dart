@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -55,6 +56,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
   bool _inOutro = false;
   bool _outroExitToNormal = false;
   bool _inline3d = false;
+  bool _inlineSatellite = false;
   bool _kudosGiven = false;
   double _sheetExtent = 0.56;
   double _smoothHeading = 0;
@@ -423,20 +425,23 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
               screenSize: screenSize,
             ),
           ),
-          if (flyoverMode)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: 112,
-              child: IgnorePointer(
+          // Lapisan gradasi halus di atas agar tulisan KAYUAH tetap terbaca
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 112,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: flyoverMode ? 1 : 0,
+                duration: const Duration(milliseconds: 420),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        const Color(0xFF09111C).withValues(alpha: 0.55),
+                        const Color(0xFF09111C).withValues(alpha: 0.45),
                         Colors.transparent,
                       ],
                     ),
@@ -444,6 +449,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
                 ),
               ),
             ),
+          ),
           // Tombol atas melayang: selalu menempel di atas (tidak ikut ke tengah)
           Positioned(
             top: 0,
@@ -528,6 +534,39 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        Tooltip(
+                          message: _inlineSatellite
+                              ? 'Ganti ke peta jalan'
+                              : 'Ganti ke peta satelit',
+                          child: Material(
+                            color: _inlineSatellite
+                                ? AppColors.signOrange
+                                : Colors.white.withValues(alpha: 0.88),
+                            shape: const CircleBorder(),
+                            elevation: 4,
+                            shadowColor: Colors.black.withValues(alpha: 0.2),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => setState(
+                                () => _inlineSatellite = !_inlineSatellite,
+                              ),
+                              child: SizedBox(
+                                width: 42,
+                                height: 42,
+                                child: Icon(
+                                  _inlineSatellite
+                                      ? Icons.map_outlined
+                                      : Icons.satellite_alt_rounded,
+                                  color: _inlineSatellite
+                                      ? Colors.white
+                                      : AppColors.asphalt,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                         _floatingCircleBtn(
                           icon: Icons.add_rounded,
                           tooltip: 'Perbesar peta',
