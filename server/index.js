@@ -35,6 +35,8 @@ const DB_CONFIG = {
 
 let pool;
 let passwordColumn = 'password_hash';
+let hasRoleColumn = false;
+let hasTimestampColumns = false;
 
 async function exchangeGoogleCodeAndUpsert(code, redirectUri) {
   const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -78,10 +80,15 @@ async function exchangeGoogleCodeAndUpsert(code, redirectUri) {
     return { id: user.id, name: user.name, email: user.email };
   }
 
-  const randomHash = hashPassword(crypto.randomBytes(24).toString('hex'));
+  const now = new Date();
+  const cols = ['name', 'email', passwordColumn];
+  const vals = [name, email, randomHash];
+  if (hasRoleColumn) { cols.push('role'); vals.push('user'); }
+  if (hasTimestampColumns) { cols.push('created_at', 'updated_at'); vals.push(now, now); }
+  const placeholders = cols.map(() => '?').join(', ');
   const [result] = await pool.query(
-    `INSERT INTO users (name, email, ${passwordColumn}) VALUES (?, ?, ?)`,
-    [name, email, randomHash]
+    `INSERT INTO users (${cols.join(', ')}) VALUES (${placeholders})`,
+    vals
   );
   return { id: result.insertId, name, email };
 }
@@ -125,6 +132,8 @@ async function initDatabase() {
   } else {
     passwordColumn = 'password_hash';
   }
+  hasRoleColumn = colNames.has('role');
+  hasTimestampColumns = colNames.has('created_at') && colNames.has('updated_at');
   await pool.query(`
     CREATE TABLE IF NOT EXISTS activities (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -191,13 +200,24 @@ async function initDatabase() {
         ON DELETE CASCADE
     )
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS web_sso_tokens (
+      id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+      user_id BIGINT UNSIGNED NOT NULL,
+      token VARCHAR(80) NOT NULL UNIQUE,
+      expires_at DATETIME NOT NULL,
+      used_at DATETIME NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT fk_web_sso_user
+        FOREIGN KEY (user_id) REFERENCES users(id)
+        ON DELETE CASCADE
+    )
+  `);
   console.log(`Terhubung ke MySQL database '${DB_CONFIG.database}'.`);
 }
 
 function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `${salt}:${derived}`;
+  return bcrypt.hashSync(password, 10);
 }
 
 function verifyPassword(password, storedHash) {
@@ -280,9 +300,15 @@ const server = http.createServer(async (req, res) => {
       }
 
       const passwordHash = hashPassword(password);
+      const now = new Date();
+      const cols = ['name', 'email', passwordColumn];
+      const vals = [name, email, passwordHash];
+      if (hasRoleColumn) { cols.push('role'); vals.push('user'); }
+      if (hasTimestampColumns) { cols.push('created_at', 'updated_at'); vals.push(now, now); }
+      const placeholders = cols.map(() => '?').join(', ');
       const [result] = await pool.query(
-        `INSERT INTO users (name, email, ${passwordColumn}) VALUES (?, ?, ?)`,
-        [name, email, passwordHash]
+        `INSERT INTO users (${cols.join(', ')}) VALUES (${placeholders})`,
+        vals
       );
 
       return sendJson(res, 201, {
@@ -749,6 +775,25 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true });
     }
 
+    if (req.method === 'POST' && parsedUrl.pathname === '/api/web-sso-token') {
+      const body = await readJsonBody(req);
+      const userId = Number(body.userId || 0);
+      if (!userId) {
+        return sendJson(res, 400, { ok: false, message: 'userId wajib diisi.' });
+      }
+      const [users] = await pool.query('SELECT id FROM users WHERE id = ? LIMIT 1', [userId]);
+      if (users.length === 0) {
+        return sendJson(res, 404, { ok: false, message: 'Akun tidak ditemukan.' });
+      }
+      const token = crypto.randomBytes(24).toString('hex');
+      const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+      await pool.query(
+        'INSERT INTO web_sso_tokens (user_id, token, expires_at) VALUES (?, ?, ?)',
+        [userId, token, expiresAt]
+      );
+      return sendJson(res, 201, { ok: true, token });
+    }
+
     return sendJson(res, 404, { ok: false, message: 'Endpoint tidak ditemukan' });
   } catch (err) {
     console.error(err);
@@ -801,10 +846,15 @@ async function exchangeGoogleCodeAndUpsert(code, redirectUri) {
     return { id: user.id, name: user.name, email: user.email };
   }
 
-  const randomHash = hashPassword(crypto.randomBytes(24).toString('hex'));
+  const now = new Date();
+  const cols = ['name', 'email', passwordColumn];
+  const vals = [name, email, randomHash];
+  if (hasRoleColumn) { cols.push('role'); vals.push('user'); }
+  if (hasTimestampColumns) { cols.push('created_at', 'updated_at'); vals.push(now, now); }
+  const placeholders = cols.map(() => '?').join(', ');
   const [result] = await pool.query(
-    `INSERT INTO users (name, email, ${passwordColumn}) VALUES (?, ?, ?)`,
-    [name, email, randomHash]
+    `INSERT INTO users (${cols.join(', ')}) VALUES (${placeholders})`,
+    vals
   );
   return { id: result.insertId, name, email };
 }

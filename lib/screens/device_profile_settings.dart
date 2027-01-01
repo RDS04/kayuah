@@ -293,6 +293,33 @@ extension _DeviceProfileSettings on DeviceProfileScreenState {
           borderColor: scheme.error.withValues(alpha: 0.28),
           children: [
             _settingsTile(
+              icon: Icons.open_in_browser_rounded,
+              accent: AppColors.signOrange,
+              title: 'Buka Web KAYUAH',
+              subtitle: 'Masuk otomatis ke dashboard web dengan akun ini',
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                color: scheme.onSurfaceVariant,
+              ),
+              onTap: () async {
+                final ok = await const AuthService().openWebDashboard(
+                  apiBaseUrl: settings.apiBaseUrl,
+                  userId: settings.userId,
+                );
+                if (!mounted) return;
+                if (!ok) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Membuka halaman login web (server SSO sedang offline).',
+                      ),
+                    ),
+                  );
+                }
+              },
+            ),
+            _settingsDivider(scheme),
+            _settingsTile(
               icon: Icons.logout_rounded,
               accent: scheme.error,
               title: 'Keluar Akun',

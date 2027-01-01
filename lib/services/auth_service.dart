@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/activity.dart';
@@ -438,5 +439,68 @@ class AuthService {
           )
           .timeout(const Duration(seconds: 6));
     } catch (_) {}
+  }
+
+  static const String defaultWebBaseUrl = String.fromEnvironment(
+    'WEB_BASE_URL',
+    defaultValue: 'https://kayuah.paradiseofmath.com',
+  );
+
+  /// URL website Laravel produksi (`https://kayuah.paradiseofmath.com`).
+  static String resolveWebBaseUrl(String apiBaseUrl) {
+    final override = defaultWebBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (override.isNotEmpty) return override;
+    final clean = apiBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final parsed = Uri.tryParse(clean);
+    if (parsed == null || parsed.host.isEmpty) {
+      return 'https://kayuah.paradiseofmath.com';
+    }
+    final port = parsed.hasPort && parsed.port != 3000 ? parsed.port : 8000;
+    return parsed.replace(port: port, path: '').toString().replaceAll(RegExp(r'/+$'), '');
+  }
+
+  /// Buat token SSO sekali pakai untuk login otomatis ke website Laravel.
+  Future<String?> createWebSsoToken({
+    required String baseUrl,
+    required int userId,
+  }) async {
+    if (userId <= 0) return null;
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$cleanBase/api/web-sso-token');
+    try {
+      final response = await http
+          .post(
+            uri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'userId': userId}),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        if (data['ok'] == true && data['token'] is String) {
+          return data['token'] as String;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Buka website KAYUAH di browser dan login otomatis menggunakan token SSO.
+  Future<bool> openWebDashboard({
+    required String apiBaseUrl,
+    required int userId,
+  }) async {
+    final webBase = resolveWebBaseUrl(apiBaseUrl);
+    final token = await createWebSsoToken(baseUrl: apiBaseUrl, userId: userId);
+    final targetUrl = (token != null && token.isNotEmpty)
+        ? '$webBase/sso-login?token=${Uri.encodeQueryComponent(token)}'
+        : '$webBase/login';
+    const channel = MethodChannel('com.kayuh.kayuh/oauth');
+    try {
+      await channel.invokeMethod<void>('launchUrl', {'url': targetUrl});
+      return token != null && token.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
   }
 }
