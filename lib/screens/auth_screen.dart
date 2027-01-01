@@ -56,8 +56,8 @@ class _AuthScreenState extends State<AuthScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Masukkan alamat server API MySQL (database kayuah). '
-              'Di Chrome gunakan http://localhost:3000, di HP gunakan IP laptop (mis. http://192.168.1.10:3000).',
+              'Masukkan alamat server API KAYUAH. '
+              'Untuk server hosting gunakan https://kayuah.paradiseofmath.com, atau http://192.168.1.10:3000 untuk server lokal.',
               style: TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -66,7 +66,7 @@ class _AuthScreenState extends State<AuthScreen> {
               keyboardType: TextInputType.url,
               decoration: const InputDecoration(
                 labelText: 'URL Server',
-                hintText: 'http://192.168.1.10:3000',
+                hintText: 'https://kayuah.paradiseofmath.com',
               ),
             ),
           ],

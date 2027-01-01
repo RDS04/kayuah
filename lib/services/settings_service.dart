@@ -51,7 +51,7 @@ class AppSettings {
     this.birthDate,
     this.isLoggedIn = false,
     this.hasSeenGuide = false,
-    this.apiBaseUrl = 'http://localhost:3000',
+    this.apiBaseUrl = 'https://kayuah.paradiseofmath.com',
   });
 
   bool get hasCompletedOnboarding =>
@@ -136,6 +136,12 @@ class SettingsService {
     final prefs = await SharedPreferences.getInstance();
     final started = prefs.getString('liveStartedAt');
     final birthRaw = prefs.getString('birthDate');
+    final savedUrl = (prefs.getString('apiBaseUrl') ?? '').trim();
+    final resolvedApiUrl = (savedUrl.isEmpty ||
+            savedUrl == 'http://localhost:3000' ||
+            savedUrl == 'http://127.0.0.1:3000')
+        ? 'https://kayuah.paradiseofmath.com'
+        : savedUrl;
     return AppSettings(
       calorieTargetValue: prefs.getDouble('calorieTargetValue') ?? 600,
       calorieTargetWeekly: prefs.getBool('calorieTargetWeekly') ?? false,
@@ -157,7 +163,7 @@ class SettingsService {
       birthDate: birthRaw == null ? null : DateTime.tryParse(birthRaw),
       isLoggedIn: prefs.getBool('isLoggedIn') ?? false,
       hasSeenGuide: prefs.getBool('hasSeenGuide') ?? false,
-      apiBaseUrl: prefs.getString('apiBaseUrl') ?? 'http://localhost:3000',
+      apiBaseUrl: resolvedApiUrl,
     );
   }
 
