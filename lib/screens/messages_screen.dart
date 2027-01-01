@@ -28,7 +28,7 @@ class MessagesScreen extends StatefulWidget {
     this.followers = const [],
     this.storedMessages = const [],
     this.userId = 0,
-    this.apiBaseUrl = 'http://localhost:3000',
+    this.apiBaseUrl = 'https://kayuah.paradiseofmath.com',
   });
 
   final List<ActivityModel> activities;

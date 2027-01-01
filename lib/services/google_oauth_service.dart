@@ -23,10 +23,17 @@ class GoogleOAuthService {
       throw Exception('Login Google saat ini hanya didukung di perangkat Android.');
     }
 
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final isLocalLoopback = cleanBase.startsWith('http://localhost:3000') ||
+        cleanBase.startsWith('http://127.0.0.1:3000');
+    final activeRedirectUri = isLocalLoopback
+        ? redirectUri
+        : '$cleanBase/api/auth/google/callback';
+
     final state = _randomState();
     final authUri = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
       'client_id': clientId,
-      'redirect_uri': redirectUri,
+      'redirect_uri': activeRedirectUri,
       'response_type': 'code',
       'scope': 'openid email profile',
       'state': state,
@@ -35,11 +42,12 @@ class GoogleOAuthService {
     });
 
     HttpServer? localServer;
-    try {
-      localServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 3000);
-    } on SocketException {
-      // Port 3000 di localhost sudah dipakai server Node.js (mis. emulator/adb reverse).
-      localServer = null;
+    if (isLocalLoopback) {
+      try {
+        localServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 3000);
+      } on SocketException {
+        localServer = null;
+      }
     }
 
     await _oauthChannel.invokeMethod<void>('launchUrl', {
@@ -52,14 +60,14 @@ class GoogleOAuthService {
         return await const AuthService().loginWithGoogleCode(
           baseUrl: baseUrl,
           code: code,
-          redirectUri: redirectUri,
+          redirectUri: activeRedirectUri,
         );
       } finally {
         await localServer.close(force: true);
       }
     }
 
-    // Fallback polling ke server bila callback diterima langsung oleh server/index.js.
+    // Polling ke server backend (https://kayuah.paradiseofmath.com/api/auth/google/status).
     final deadline = DateTime.now().add(const Duration(minutes: 2));
     while (DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(milliseconds: 1200));

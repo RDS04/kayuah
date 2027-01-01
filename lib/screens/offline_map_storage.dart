@@ -3,7 +3,7 @@ part of 'offline_map_screen.dart';
 extension _OfflineMapStorage on _OfflineMapScreenState {
   int get _userId => widget.settings?.userId ?? 0;
   String get _apiBaseUrl =>
-      widget.settings?.apiBaseUrl ?? 'http://localhost:3000';
+      widget.settings?.apiBaseUrl ?? 'https://kayuah.paradiseofmath.com';
   String get _storageKey => 'offlineStoredAreasV2_user_$_userId';
 
   Future<void> _loadStoredAreas() async {
