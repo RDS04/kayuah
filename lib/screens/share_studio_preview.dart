@@ -188,6 +188,46 @@ extension _ShareStudioPreview on _ShareStudioScreenState {
         return _asphaltMapCardArtwork();
       case _TemplateStyle.verticalRouteStack:
         return _verticalRouteStackArtwork();
+      case _TemplateStyle.kartuPetaStrava:
+        return _kartuPetaStravaArtwork();
+      case _TemplateStyle.petaPenuhStrava:
+        return _petaPenuhStravaArtwork();
+      case _TemplateStyle.kenaikanElevasi:
+        return _kenaikanElevasiArtwork();
+      case _TemplateStyle.bersepedaTerpanjang:
+        return _bersepedaTerpanjangArtwork();
+      case _TemplateStyle.twentyK:
+        return _twentyKArtwork();
+      case _TemplateStyle.pendakianTerbesar:
+        return _pendakianTerbesarArtwork();
+      case _TemplateStyle.waktuMulai:
+        return _waktuMulaiArtwork();
+      case _TemplateStyle.lokasi:
+        return _lokasiArtwork();
+      case _TemplateStyle.statistik3:
+        return _statistik3Artwork();
+      case _TemplateStyle.statistik6:
+        return _statistik6Artwork();
+      case _TemplateStyle.ruteStatistik:
+        return _ruteStatistikArtwork();
+      case _TemplateStyle.ruteSaja:
+        return _ruteSajaArtwork();
+      case _TemplateStyle.tiketMinggu:
+        return _tiketMingguArtwork();
+      case _TemplateStyle.ruteTeksKanan:
+        return _ruteTeksKananArtwork();
+      case _TemplateStyle.daftarRute:
+        return _daftarRuteArtwork();
+      case _TemplateStyle.daftarBawah:
+        return _daftarBawahArtwork();
+      case _TemplateStyle.vertikalRute:
+        return _vertikalRuteArtwork();
+      case _TemplateStyle.vertikalTengah:
+        return _vertikalTengahArtwork();
+      case _TemplateStyle.kapsul:
+        return _kapsulArtwork();
+      case _TemplateStyle.besar3Rute:
+        return _besar3RuteArtwork();
       case _TemplateStyle.standard:
         break;
     }
