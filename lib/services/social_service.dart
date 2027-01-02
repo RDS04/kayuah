@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/activity.dart';
+import 'auth_service.dart';
 
 class SocialUser {
   final String id;
@@ -11,6 +14,7 @@ class SocialUser {
   final String favoriteSport;
   final int baseFollowers;
   final int followingCount;
+  final bool initialFollowing;
   final List<ActivityModel> activities;
 
   const SocialUser({
@@ -21,40 +25,48 @@ class SocialUser {
     required this.favoriteSport,
     required this.baseFollowers,
     required this.followingCount,
+    this.initialFollowing = false,
     required this.activities,
   });
 
   String get initials {
     final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty) return 'K';
+    if (parts.isEmpty || parts.first.isEmpty) return 'K';
     if (parts.length == 1) return parts.first[0].toUpperCase();
     return (parts[0][0] + parts[1][0]).toUpperCase();
   }
 }
 
-/// Mengelola daftar teman/komunitas serta status Follow / Unfollow secara lokal
-/// menggunakan SharedPreferences.
+/// Mengelola daftar teman/komunitas asli dari database MySQL `kayuah`
+/// serta status Follow / Unfollow yang tersinkron ke server.
 class SocialService extends ChangeNotifier {
   SocialService._();
   static final SocialService instance = SocialService._();
 
-  static const _prefsKey = 'kayuah_following_ids_v1';
+  static const _prefsKey = 'kayuah_following_ids_v2';
 
   final Set<String> _followingIds = {};
-  bool _loaded = false;
+  List<SocialUser> _users = [];
+  String _baseUrl = '';
+  int _currentUserId = 0;
 
-  List<SocialUser> get users => _communityUsers;
+  List<SocialUser> get users => _users;
 
   bool isFollowing(String userId) => _followingIds.contains(userId);
 
   int get totalFollowing => _followingIds.length;
 
-  int followersFor(SocialUser user) =>
-      user.baseFollowers + (isFollowing(user.id) ? 1 : 0);
+  int followersFor(SocialUser user) {
+    final wasFollowing = user.initialFollowing;
+    final nowFollowing = isFollowing(user.id);
+    if (wasFollowing == nowFollowing) return user.baseFollowers;
+    if (nowFollowing) return user.baseFollowers + 1;
+    return (user.baseFollowers - 1).clamp(0, 999999);
+  }
 
   List<({SocialUser user, ActivityModel activity})> get followedActivities {
     final list = <({SocialUser user, ActivityModel activity})>[];
-    for (final u in _communityUsers) {
+    for (final u in _users) {
       if (!isFollowing(u.id)) continue;
       for (final a in u.activities) {
         list.add((user: u, activity: a));
@@ -64,19 +76,104 @@ class SocialService extends ChangeNotifier {
     return list;
   }
 
-  Future<void> load() async {
-    if (_loaded) return;
-    _loaded = true;
+  Future<void> load({String? baseUrl, int userId = 0}) async {
+    if (baseUrl != null && baseUrl.trim().isNotEmpty) {
+      _baseUrl = baseUrl.trim();
+    }
+    if (userId > 0) {
+      _currentUserId = userId;
+    }
+
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getStringList(_prefsKey);
-      if (saved != null) {
+      if (saved != null && _users.isEmpty) {
         _followingIds
           ..clear()
           ..addAll(saved);
-        notifyListeners();
       }
     } catch (_) {}
+
+    if (_currentUserId > 0 && _baseUrl.isNotEmpty) {
+      final res = await const AuthService().fetchFollowProfile(
+        baseUrl: _baseUrl,
+        userId: _currentUserId,
+      );
+      if (res != null && res['users'] is List) {
+        final rawUsers = res['users'] as List;
+        final nextUsers = <SocialUser>[];
+        final serverFollowing = <String>{};
+
+        for (final raw in rawUsers) {
+          final m = Map<String, dynamic>.from(raw as Map);
+          final uid = ((m['id'] as num?)?.toInt() ?? 0).toString();
+          final isFollow = m['isFollowing'] == true;
+          if (isFollow) serverFollowing.add(uid);
+
+          final rawActs = (m['activities'] as List?) ?? const [];
+          final parsedActs = rawActs.map((aRaw) {
+            final am = Map<String, dynamic>.from(aRaw as Map);
+            List<TrackPoint> pts = const [];
+            try {
+              final decoded =
+                  jsonDecode((am['points_json'] as String?) ?? '[]') as List;
+              pts = decoded
+                  .map((p) =>
+                      TrackPoint.fromMap(Map<String, dynamic>.from(p as Map)))
+                  .toList();
+            } catch (_) {}
+            return ActivityModel(
+              id: (am['id'] as num?)?.toInt(),
+              title: (am['title'] as String?) ?? 'Aktivitas',
+              sportType: (am['sport_type'] as String?) ?? 'Sepeda',
+              startTime:
+                  DateTime.tryParse((am['start_time'] as String?) ?? '') ??
+                      DateTime.now(),
+              durationSeconds:
+                  (am['duration_seconds'] as num?)?.toInt() ?? 0,
+              distanceMeters:
+                  (am['distance_meters'] as num?)?.toDouble() ?? 0,
+              avgSpeedKmh: (am['avg_speed_kmh'] as num?)?.toDouble() ?? 0,
+              maxSpeedKmh: (am['max_speed_kmh'] as num?)?.toDouble() ?? 0,
+              elevationGainMeters:
+                  (am['elevation_gain_meters'] as num?)?.toDouble() ?? 0,
+              stoppedSeconds: (am['stopped_seconds'] as num?)?.toInt() ?? 0,
+              source: (am['source'] as String?) ?? 'manual',
+              points: pts,
+            );
+          }).toList();
+
+          final actCount = (m['activitiesCount'] as num?)?.toInt() ?? 0;
+          final email = (m['email'] as String?) ?? '';
+          nextUsers.add(
+            SocialUser(
+              id: uid,
+              name: (m['name'] as String?) ?? 'Pengguna Kayuah',
+              city: email.isNotEmpty ? email : 'Pengguna KAYUAH',
+              bio: actCount > 0
+                  ? '$actCount aktivitas terekam di KAYUAH.'
+                  : 'Pengguna baru KAYUAH.',
+              favoriteSport: (m['favoriteSport'] as String?) ?? 'Sepeda',
+              baseFollowers: (m['followersCount'] as num?)?.toInt() ?? 0,
+              followingCount: (m['followingCount'] as num?)?.toInt() ?? 0,
+              initialFollowing: isFollow,
+              activities: parsedActs,
+            ),
+          );
+        }
+
+        _users = nextUsers;
+        _followingIds
+          ..clear()
+          ..addAll(serverFollowing);
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setStringList(_prefsKey, _followingIds.toList());
+        } catch (_) {}
+      }
+    }
+
+    notifyListeners();
   }
 
   Future<void> toggleFollow(String userId) async {
@@ -86,6 +183,16 @@ class SocialService extends ChangeNotifier {
       _followingIds.add(userId);
     }
     notifyListeners();
+
+    final targetId = int.tryParse(userId) ?? 0;
+    if (_currentUserId > 0 && targetId > 0 && _baseUrl.isNotEmpty) {
+      await const AuthService().toggleFollowUser(
+        baseUrl: _baseUrl,
+        followerId: _currentUserId,
+        followingId: targetId,
+      );
+    }
+
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(_prefsKey, _followingIds.toList());
@@ -94,148 +201,6 @@ class SocialService extends ChangeNotifier {
 
   Future<void> unfollow(String userId) async {
     if (!_followingIds.contains(userId)) return;
-    _followingIds.remove(userId);
-    notifyListeners();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_prefsKey, _followingIds.toList());
-    } catch (_) {}
+    await toggleFollow(userId);
   }
 }
-
-List<TrackPoint> _buildRoute(
-  double startLat,
-  double startLng,
-  double dLat,
-  double dLng,
-  DateTime start,
-) {
-  return List.generate(
-    18,
-    (i) => TrackPoint(
-      lat: startLat + dLat * (i / 17),
-      lng: startLng + dLng * (i / 17) + (i.isEven ? 0.0005 : -0.0005),
-      elevation: 6.0 + (i % 5) * 3.0,
-      timestamp: start.add(Duration(minutes: i * 3)),
-    ),
-  );
-}
-
-final List<SocialUser> _communityUsers = [
-  SocialUser(
-    id: 'rani',
-    name: 'Rani Amelia',
-    city: 'Padang',
-    bio: 'Gowes pagi sepanjang Pantai Padang & Teluk Bayur.',
-    favoriteSport: 'Sepeda',
-    baseFollowers: 412,
-    followingCount: 128,
-    activities: [
-      ActivityModel(
-        id: -101,
-        title: 'Gowes Pantai Padang → Teluk Bayur',
-        sportType: 'Sepeda',
-        startTime: DateTime.now().subtract(const Duration(hours: 5)),
-        durationSeconds: 3120,
-        distanceMeters: 18450,
-        avgSpeedKmh: 21.3,
-        maxSpeedKmh: 34.8,
-        elevationGainMeters: 84,
-        points: _buildRoute(
-          -0.9492,
-          100.3543,
-          -0.042,
-          0.025,
-          DateTime.now().subtract(const Duration(hours: 5)),
-        ),
-      ),
-    ],
-  ),
-  SocialUser(
-    id: 'dimas',
-    name: 'Dimas Pratama',
-    city: 'Bukittinggi',
-    bio: 'Penikmat tanjakan Lembah Anai & Jam Gadang.',
-    favoriteSport: 'Sepeda',
-    baseFollowers: 890,
-    followingCount: 215,
-    activities: [
-      ActivityModel(
-        id: -102,
-        title: 'Tanjakan Lembah Anai',
-        sportType: 'Sepeda',
-        startTime: DateTime.now().subtract(const Duration(hours: 14)),
-        durationSeconds: 4680,
-        distanceMeters: 26300,
-        avgSpeedKmh: 20.2,
-        maxSpeedKmh: 42.1,
-        elevationGainMeters: 420,
-        points: _buildRoute(
-          -0.4612,
-          100.3350,
-          0.06,
-          0.03,
-          DateTime.now().subtract(const Duration(hours: 14)),
-        ),
-      ),
-    ],
-  ),
-  SocialUser(
-    id: 'sari',
-    name: 'Sari Wulandari',
-    city: 'Padang Panjang',
-    bio: 'Lari tempo 5K–10K rutin setiap akhir pekan.',
-    favoriteSport: 'Lari',
-    baseFollowers: 305,
-    followingCount: 94,
-    activities: [
-      ActivityModel(
-        id: -103,
-        title: 'Lari Pagi GOR Agus Salim',
-        sportType: 'Lari',
-        startTime: DateTime.now().subtract(const Duration(days: 1, hours: 2)),
-        durationSeconds: 2150,
-        distanceMeters: 6400,
-        avgSpeedKmh: 10.7,
-        maxSpeedKmh: 14.2,
-        elevationGainMeters: 22,
-        points: _buildRoute(
-          -0.9310,
-          100.3588,
-          0.014,
-          0.011,
-          DateTime.now().subtract(const Duration(days: 1, hours: 2)),
-        ),
-      ),
-    ],
-  ),
-  SocialUser(
-    id: 'fajar',
-    name: 'Fajar Ramadhan',
-    city: 'Solok',
-    bio: 'Touring motor lintas Danau Singkarak.',
-    favoriteSport: 'Motor',
-    baseFollowers: 520,
-    followingCount: 162,
-    activities: [
-      ActivityModel(
-        id: -104,
-        title: 'Touring Danau Singkarak',
-        sportType: 'Motor',
-        startTime: DateTime.now().subtract(const Duration(days: 2)),
-        durationSeconds: 3840,
-        distanceMeters: 42800,
-        avgSpeedKmh: 40.1,
-        maxSpeedKmh: 68.5,
-        elevationGainMeters: 210,
-        points: _buildRoute(
-          -0.6300,
-          100.5400,
-          0.08,
-          0.05,
-          DateTime.now().subtract(const Duration(days: 2)),
-        ),
-      ),
-    ],
-  ),
-];

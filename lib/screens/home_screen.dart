@@ -85,7 +85,10 @@ class HomeScreenState extends State<HomeScreen>
     reload();
     _loadWeather();
     KayuhBleService.instance.addListener(_onBleChanged);
-    unawaited(SocialService.instance.load());
+    unawaited(SocialService.instance.load(
+      baseUrl: widget.settings.apiBaseUrl,
+      userId: widget.settings.userId,
+    ));
     unawaited(AppUpdateService.instance.checkForUpdate(silent: true));
     unawaited(StepMonitorService.instance.startMonitor());
   }
@@ -151,6 +154,10 @@ class HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> reload() async {
+    unawaited(SocialService.instance.load(
+      baseUrl: widget.settings.apiBaseUrl,
+      userId: widget.settings.userId,
+    ));
     final results = await Future.wait([
       DatabaseHelper.instance.syncAndLoadActivities(
         baseUrl: widget.settings.apiBaseUrl,
