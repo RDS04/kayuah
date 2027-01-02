@@ -282,7 +282,8 @@ extension _DeviceProfileSettings on DeviceProfileScreenState {
               icon: Icons.info_outline_rounded,
               accent: scheme.onSurfaceVariant,
               title: 'Tentang Kayuah',
-              subtitle: 'Versi 1.1.0 · Dart / Flutter · Padang',
+              subtitle:
+                  'Versi ${AppUpdateService.currentVersion} · Dart / Flutter · Padang',
             ),
           ],
         ),
