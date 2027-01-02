@@ -100,29 +100,53 @@ extension _ShareStudioPreview on _ShareStudioScreenState {
           ],
         ),
         const SizedBox(height: 4),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < total; i++)
-              GestureDetector(
-                onTap: () => _updateState(() => _templateIndex = i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: i == _templateIndex ? 20 : 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: i == _templateIndex
-                        ? AppColors.signOrange
-                        : Theme.of(context)
-                            .colorScheme
-                            .outlineVariant
-                            .withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-          ],
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragEnd: (details) {
+            final vx = details.primaryVelocity ?? 0;
+            if (vx < -140) {
+              _stepTemplate(1);
+            } else if (vx > 140) {
+              _stepTemplate(-1);
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
+            child: Builder(
+              builder: (context) {
+                const maxDots = 5;
+                final count = total < maxDots ? total : maxDots;
+                var start = _templateIndex - count ~/ 2;
+                if (start < 0) start = 0;
+                if (start + count > total) start = total - count;
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = start; i < start + count; i++)
+                      GestureDetector(
+                        onTap: () => _updateState(() => _templateIndex = i),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          margin: const EdgeInsets.symmetric(horizontal: 3.5),
+                          width: i == _templateIndex ? 22 : 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: i == _templateIndex
+                                ? AppColors.signOrange
+                                : Theme.of(context)
+                                    .colorScheme
+                                    .outlineVariant
+                                    .withValues(alpha: 0.9),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
         ),
       ],
     );

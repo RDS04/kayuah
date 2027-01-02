@@ -91,12 +91,20 @@ class ShareStudioScreen extends StatefulWidget {
 
 class _ShareStudioScreenState extends State<ShareStudioScreen> {
   final GlobalKey _boundaryKey = GlobalKey();
+  final ScrollController _scrollController = ScrollController();
   int _templateIndex = 0;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
   _PreviewBackdrop _backdrop = _PreviewBackdrop.transparan;
   _PhotoPlacement _photoPlacement = _PhotoPlacement.sudut;
   Color? _customRouteColor;
   bool _neonEnabled = true;
   bool _transparentTextDark = false;
+  bool _showTemplateGrid = false;
   bool _exporting = false;
 
   void _updateState(VoidCallback fn) => setState(fn);
@@ -111,93 +119,6 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
   };
 
   static const _templates = [
-    _ShareTemplate(
-      name: 'Peta Penuh 9:16',
-      background: Color(0xFF1A1D1A),
-      foreground: Colors.white,
-      accent: AppColors.signOrange,
-      aspectRatio: 9 / 16,
-      style: _TemplateStyle.fullMapOverlay,
-    ),
-    _ShareTemplate(
-      name: 'Kartu Peta Aspal',
-      background: Color(0xFF121312),
-      foreground: Colors.white,
-      accent: AppColors.signOrange,
-      aspectRatio: 9 / 16,
-      style: _TemplateStyle.asphaltMapCard,
-    ),
-    _ShareTemplate(
-      name: 'Rute Vertikal 9:16',
-      background: Colors.black,
-      foreground: Colors.white,
-      accent: AppColors.signOrange,
-      aspectRatio: 9 / 16,
-      style: _TemplateStyle.verticalRouteStack,
-    ),
-    _ShareTemplate(
-      name: 'Transparan Putih',
-      background: null,
-      foreground: Colors.white,
-      accent: AppColors.signOrange,
-      transparent: true,
-      style: _TemplateStyle.verticalRouteStack,
-    ),
-    _ShareTemplate(
-      name: 'Transparan Hitam',
-      background: null,
-      foreground: Colors.black,
-      accent: AppColors.signOrange,
-      transparent: true,
-      style: _TemplateStyle.verticalRouteStack,
-    ),
-    _ShareTemplate(
-      name: 'Story Transparan 9:16',
-      background: null,
-      foreground: Colors.white,
-      accent: AppColors.signOrange,
-      aspectRatio: 9 / 16,
-      transparent: true,
-      style: _TemplateStyle.verticalRouteStack,
-    ),
-    _ShareTemplate(
-      name: 'Kertas Peta',
-      background: AppColors.pagi,
-      foreground: AppColors.asphalt,
-      accent: AppColors.signOrange,
-    ),
-    _ShareTemplate(
-      name: 'Rambu Oranye',
-      background: AppColors.signOrange,
-      foreground: Colors.white,
-      accent: AppColors.asphalt,
-    ),
-    _ShareTemplate(
-      name: 'Aspal Malam',
-      background: AppColors.asphalt,
-      foreground: AppColors.cream,
-      accent: AppColors.signOrangeSoft,
-    ),
-    _ShareTemplate(
-      name: 'Hijau Hutan',
-      background: AppColors.forest,
-      foreground: Colors.white,
-      accent: Color(0xFFF2B544),
-    ),
-    _ShareTemplate(
-      name: 'Minimal Lebar',
-      background: Colors.white,
-      foreground: AppColors.asphalt,
-      accent: AppColors.signOrange,
-      aspectRatio: 1.91,
-    ),
-    _ShareTemplate(
-      name: 'Foto Aktivitas',
-      background: null,
-      foreground: Colors.white,
-      accent: AppColors.signOrange,
-      photoFull: true,
-    ),
     // 20 template gaya Strava baru (PNG transparan 9:16 & kartu peta)
     _ShareTemplate(
       name: '1. Kartu Peta',
@@ -376,6 +297,93 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
       aspectRatio: 9 / 16,
       transparent: true,
       style: _TemplateStyle.besar3Rute,
+    ),
+    _ShareTemplate(
+      name: 'Peta Penuh 9:16',
+      background: Color(0xFF1A1D1A),
+      foreground: Colors.white,
+      accent: AppColors.signOrange,
+      aspectRatio: 9 / 16,
+      style: _TemplateStyle.fullMapOverlay,
+    ),
+    _ShareTemplate(
+      name: 'Kartu Peta Aspal',
+      background: Color(0xFF121312),
+      foreground: Colors.white,
+      accent: AppColors.signOrange,
+      aspectRatio: 9 / 16,
+      style: _TemplateStyle.asphaltMapCard,
+    ),
+    _ShareTemplate(
+      name: 'Rute Vertikal 9:16',
+      background: Colors.black,
+      foreground: Colors.white,
+      accent: AppColors.signOrange,
+      aspectRatio: 9 / 16,
+      style: _TemplateStyle.verticalRouteStack,
+    ),
+    _ShareTemplate(
+      name: 'Transparan Putih',
+      background: null,
+      foreground: Colors.white,
+      accent: AppColors.signOrange,
+      transparent: true,
+      style: _TemplateStyle.verticalRouteStack,
+    ),
+    _ShareTemplate(
+      name: 'Transparan Hitam',
+      background: null,
+      foreground: Colors.black,
+      accent: AppColors.signOrange,
+      transparent: true,
+      style: _TemplateStyle.verticalRouteStack,
+    ),
+    _ShareTemplate(
+      name: 'Story Transparan 9:16',
+      background: null,
+      foreground: Colors.white,
+      accent: AppColors.signOrange,
+      aspectRatio: 9 / 16,
+      transparent: true,
+      style: _TemplateStyle.verticalRouteStack,
+    ),
+    _ShareTemplate(
+      name: 'Kertas Peta',
+      background: AppColors.pagi,
+      foreground: AppColors.asphalt,
+      accent: AppColors.signOrange,
+    ),
+    _ShareTemplate(
+      name: 'Rambu Oranye',
+      background: AppColors.signOrange,
+      foreground: Colors.white,
+      accent: AppColors.asphalt,
+    ),
+    _ShareTemplate(
+      name: 'Aspal Malam',
+      background: AppColors.asphalt,
+      foreground: AppColors.cream,
+      accent: AppColors.signOrangeSoft,
+    ),
+    _ShareTemplate(
+      name: 'Hijau Hutan',
+      background: AppColors.forest,
+      foreground: Colors.white,
+      accent: Color(0xFFF2B544),
+    ),
+    _ShareTemplate(
+      name: 'Minimal Lebar',
+      background: Colors.white,
+      foreground: AppColors.asphalt,
+      accent: AppColors.signOrange,
+      aspectRatio: 1.91,
+    ),
+    _ShareTemplate(
+      name: 'Foto Aktivitas',
+      background: null,
+      foreground: Colors.white,
+      accent: AppColors.signOrange,
+      photoFull: true,
     ),
   ];
 
@@ -625,10 +633,173 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Studio Bagikan')),
+      appBar: AppBar(
+        title: const Text('Studio Bagikan'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () =>
+                  setState(() => _showTemplateGrid = !_showTemplateGrid),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: _showTemplateGrid
+                      ? AppColors.signOrange
+                      : scheme.surfaceContainerHighest.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: _showTemplateGrid
+                        ? AppColors.signOrange
+                        : scheme.outlineVariant,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _showTemplateGrid
+                          ? Icons.style_rounded
+                          : Icons.grid_view_rounded,
+                      size: 15,
+                      color:
+                          _showTemplateGrid ? Colors.white : scheme.onSurface,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      _showTemplateGrid ? 'Editor' : 'Template',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color:
+                            _showTemplateGrid ? Colors.white : scheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: KayuhBackground(
         seed: 3,
-        child: ListView(
+        child: _showTemplateGrid
+            ? GridView.builder(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                itemCount: _templates.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 0.72,
+                ),
+                itemBuilder: (context, index) {
+                  final tpl = _templates[index];
+                  final selected = index == _templateIndex;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () {
+                      setState(() {
+                        _templateIndex = index;
+                        _showTemplateGrid = false;
+                      });
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: selected
+                              ? AppColors.signOrange
+                              : scheme.outlineVariant.withValues(alpha: 0.75),
+                          width: selected ? 2.2 : 1,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(14),
+                              ),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  if (tpl.transparent)
+                                    const ColoredBox(
+                                      color: Color(0xFF1F2224),
+                                      child: Checkerboard(),
+                                    )
+                                  else if (tpl.photoFull)
+                                    const SamplePhotoArtwork()
+                                  else
+                                    ColoredBox(
+                                      color: tpl.background ??
+                                          const Color(0xFF141514),
+                                    ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: CustomPaint(
+                                      painter: RoutePainter(
+                                        points: _activity.points,
+                                        color: _customRouteColor ?? tpl.accent,
+                                        strokeWidth: 4,
+                                        showMarkers: false,
+                                        useRainbowGradient:
+                                            _customRouteColor == null,
+                                        neonEnabled: _neonEnabled,
+                                      ),
+                                    ),
+                                  ),
+                                  if (selected)
+                                    const Positioned(
+                                      right: 8,
+                                      top: 8,
+                                      child: CircleAvatar(
+                                        radius: 12,
+                                        backgroundColor: AppColors.signOrange,
+                                        child: Icon(
+                                          Icons.check_rounded,
+                                          color: Colors.white,
+                                          size: 15,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                            child: Text(
+                              tpl.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: selected
+                                    ? FontWeight.w900
+                                    : FontWeight.w700,
+                                color: selected
+                                    ? AppColors.signOrange
+                                    : scheme.onSurface,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              )
+            : ListView(
+          controller: _scrollController,
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
           children: [
             _preview(),
@@ -836,6 +1007,126 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
                 color: scheme.onSurfaceVariant,
                 fontSize: 11.5,
               ),
+            ),
+            const SizedBox(height: 22),
+            _studioLabel(
+              'Semua template (${_templates.length})',
+              subtitle: 'Ketuk kartu untuk memilih template.',
+            ),
+            const SizedBox(height: 12),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _templates.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.72,
+              ),
+              itemBuilder: (context, index) {
+                final tpl = _templates[index];
+                final selected = index == _templateIndex;
+                return InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () {
+                    setState(() => _templateIndex = index);
+                    if (_scrollController.hasClients) {
+                      _scrollController.animateTo(
+                        0,
+                        duration: const Duration(milliseconds: 350),
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
+                  },
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: scheme.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: selected
+                            ? AppColors.signOrange
+                            : scheme.outlineVariant.withValues(alpha: 0.75),
+                        width: selected ? 2.2 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(14),
+                            ),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                if (tpl.transparent)
+                                  const ColoredBox(
+                                    color: Color(0xFF1F2224),
+                                    child: Checkerboard(),
+                                  )
+                                else if (tpl.photoFull)
+                                  const SamplePhotoArtwork()
+                                else
+                                  ColoredBox(
+                                    color: tpl.background ??
+                                        const Color(0xFF141514),
+                                  ),
+                                Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: CustomPaint(
+                                    painter: RoutePainter(
+                                      points: _activity.points,
+                                      color: _customRouteColor ?? tpl.accent,
+                                      strokeWidth: 4,
+                                      showMarkers: false,
+                                      useRainbowGradient:
+                                          _customRouteColor == null,
+                                      neonEnabled: _neonEnabled,
+                                    ),
+                                  ),
+                                ),
+                                if (selected)
+                                  const Positioned(
+                                    right: 8,
+                                    top: 8,
+                                    child: CircleAvatar(
+                                      radius: 12,
+                                      backgroundColor: AppColors.signOrange,
+                                      child: Icon(
+                                        Icons.check_rounded,
+                                        color: Colors.white,
+                                        size: 15,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                          child: Text(
+                            tpl.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight:
+                                  selected ? FontWeight.w900 : FontWeight.w700,
+                              color: selected
+                                  ? AppColors.signOrange
+                                  : scheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
           ],
         ),
