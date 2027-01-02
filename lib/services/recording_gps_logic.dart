@@ -78,19 +78,19 @@ extension RecordingGpsLogic on RecordingController {
           : 0.0;
       final effectiveSpeed = gpsSpeedKmh >= 0.5 ? gpsSpeedKmh : derivedKmh;
 
-      // Titik berakurasi buruk tidak boleh memicu lanjut hanya dari jarak
-      // gesernya (jitter GPS bisa > 6 m saat diam); kecepatan GPS tetap
-      // boleh memicu lanjut.
-      final shouldResume =
-          effectiveSpeed >= 2.2 || (!poorAccuracy && moved >= 6);
+      // Cegah GPS drift / loncatan palsu saat HP diam memicu lanjut rekaman:
+      // wajib ada kecepatan GPS Doppler nyata (>= 3.0 km/jam) atau perpindahan
+      // yang jelas (>= 15 m) dengan akurasi GPS baik (<= 35 m).
+      final shouldResume = gpsSpeedKmh >= 3.0 ||
+          (!poorAccuracy &&
+              pos.accuracy <= 35.0 &&
+              moved >= 15.0 &&
+              derivedKmh >= 2.5);
 
       if (shouldResume) {
         state = RecordingState.recording;
         final maxValidMoved =
             math.max(120.0, math.max(1.0, pauseDt) * _maxRealisticSpeedMs());
-        // Bila titik selama auto-pause sudah dicatat ke garis rute, jarak
-        // dari posisi awal pause tidak ditambahkan lagi agar tidak
-        // terhitung dobel.
         if (!_recordedPointDuringAutoPause &&
             !poorAccuracy &&
             moved >= 1.5 &&
@@ -107,16 +107,9 @@ extension RecordingGpsLogic on RecordingController {
         points.add(_toTrackPoint(pos));
         _checkVoiceAnnouncement();
       } else {
-        // Selama auto-pause titik rute tetap dicatat (tanpa menambah jarak)
-        // supaya tidak ada celah garis lurus bila ternyata tetap bergerak
-        // pelan. Jarak minimum dari titik tersimpan terakhir mencegah
-        // scribble saat benar-benar diam; titik berakurasi buruk memakai
-        // jarak minimum yang lebih besar.
-        final minPointDistance = poorAccuracy ? 10.0 : 5.0;
-        if (distanceFromStoredPoint >= minPointDistance) {
-          points.add(_toTrackPoint(pos));
-          _recordedPointDuringAutoPause = true;
-        }
+        // Saat auto-pause, JANGAN menambahkan titik GPS ke garis rute agar
+        // pergerakan GPS drift saat HP diam tidak membuat rute berantakan.
+        currentSpeedKmh = 0;
       }
       if (notify) {
         _updateNotification();

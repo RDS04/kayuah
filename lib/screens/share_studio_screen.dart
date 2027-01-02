@@ -24,6 +24,7 @@ part 'share_studio_strava_templates.dart';
 part 'share_studio_preview.dart';
 
 enum _PreviewBackdrop { transparan, fotoGelap, fotoTerang }
+
 enum _PhotoPlacement { sudut, latarPenuh, tanpaFoto }
 
 enum _TemplateStyle {
@@ -99,6 +100,7 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
     _scrollController.dispose();
     super.dispose();
   }
+
   _PreviewBackdrop _backdrop = _PreviewBackdrop.transparan;
   _PhotoPlacement _photoPlacement = _PhotoPlacement.sudut;
   Color? _customRouteColor;
@@ -443,7 +445,8 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
       var savedToGallery = false;
       if (!Platform.isIOS) {
         try {
-          final fileName = 'kayuah-${DateTime.now().millisecondsSinceEpoch}.png';
+          final fileName =
+              'kayuah-${DateTime.now().millisecondsSinceEpoch}.png';
           final ok = await const MethodChannel('com.kayuh.kayuh/update')
               .invokeMethod<bool>('saveImageToGallery', {
             'path': file.path,
@@ -629,6 +632,664 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
     );
   }
 
+  Widget _miniCardPreview(_ShareTemplate tpl) {
+    final isDarkCard = !tpl.transparent || !_transparentTextDark;
+    final fg = tpl.transparent
+        ? (tpl.name == 'Transparan Hitam' ? Colors.black : _stravaFg)
+        : tpl.foreground;
+    final darkBg = tpl.name == 'Transparan Hitam'
+        ? const Color(0xFFE5E7EB)
+        : const Color(0xFF1F2224);
+
+    Widget mapMock({required bool withStripes}) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(
+            color:
+                withStripes ? const Color(0xFF141514) : const Color(0xFFD5E3E8),
+          ),
+          if (withStripes)
+            const Positioned.fill(
+              child: CustomPaint(painter: _OrangeRibbonPainter()),
+            ),
+          if (withStripes)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 18, 12, 48),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: ColoredBox(
+                  color: const Color(0xFFD5E3E8),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: CustomPaint(
+                          painter: RoutePainter(
+                            points: _activity.points,
+                            color: _customRouteColor ?? AppColors.signOrange,
+                            strokeWidth: 3.5,
+                            showMarkers: false,
+                            useRainbowGradient: false,
+                            neonEnabled: _neonEnabled,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: CustomPaint(
+                painter: RoutePainter(
+                  points: _activity.points,
+                  color: _customRouteColor ?? AppColors.signOrange,
+                  strokeWidth: 4,
+                  showMarkers: false,
+                  useRainbowGradient: false,
+                  neonEnabled: _neonEnabled,
+                ),
+              ),
+            ),
+          Positioned(
+            left: 10,
+            right: 10,
+            bottom: 10,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (withStripes)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: AppColors.signOrange, width: 1),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const Text(
+                      'Stiker',
+                      style: TextStyle(
+                        color: AppColors.signOrange,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 4),
+                _kayuahBrand(
+                  fontSize: 11,
+                  baseColor: withStripes ? Colors.white : AppColors.asphalt,
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    Widget body = switch (tpl.style) {
+      _TemplateStyle.kartuPetaStrava ||
+      _TemplateStyle.asphaltMapCard =>
+        mapMock(withStripes: true),
+      _TemplateStyle.petaPenuhStrava ||
+      _TemplateStyle.fullMapOverlay =>
+        mapMock(withStripes: false),
+      _TemplateStyle.kenaikanElevasi => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _medalBadge(
+                scale: 0.56,
+                label: 'PR',
+                medalColor: const Color(0xFFF2B705),
+                textColor: Colors.black,
+                rayColor: const Color(0xFFF2B705),
+              ),
+              const SizedBox(height: 6),
+              Text('Kenaikan Elevasi',
+                  style: TextStyle(
+                      color: fg, fontSize: 9, fontWeight: FontWeight.w700)),
+              Text('${_activity.elevationGainMeters.toStringAsFixed(0)} m',
+                  style: TextStyle(
+                      color: fg, fontSize: 18, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              _kayuahBrand(fontSize: 9, baseColor: fg),
+            ],
+          ),
+        ),
+      _TemplateStyle.bersepedaTerpanjang => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _medalBadge(
+                scale: 0.56,
+                label: '2',
+                medalColor: const Color(0xFF9EA7B0),
+                textColor: const Color(0xFF1A1D20),
+                rayColor: const Color(0xFF9EA7B0),
+              ),
+              const SizedBox(height: 6),
+              Text('Terpanjang',
+                  style: TextStyle(
+                      color: fg, fontSize: 9, fontWeight: FontWeight.w700)),
+              Text(formatDistance(_activity.distanceMeters),
+                  style: TextStyle(
+                      color: fg, fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              _kayuahBrand(fontSize: 9, baseColor: fg),
+            ],
+          ),
+        ),
+      _TemplateStyle.twentyK => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _medalBadge(
+                scale: 0.56,
+                label: '2',
+                medalColor: const Color(0xFF9EA7B0),
+                textColor: const Color(0xFF1A1D20),
+                rayColor: const Color(0xFF9EA7B0),
+              ),
+              const SizedBox(height: 6),
+              Text('20K',
+                  style: TextStyle(
+                      color: fg, fontSize: 10, fontWeight: FontWeight.w800)),
+              Text(formatDurationLong(_activity.durationSeconds),
+                  style: TextStyle(
+                      color: fg, fontSize: 15, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              _kayuahBrand(fontSize: 9, baseColor: fg),
+            ],
+          ),
+        ),
+      _TemplateStyle.pendakianTerbesar => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _medalBadge(
+                scale: 0.56,
+                label: 'PR',
+                medalColor: const Color(0xFFF2B705),
+                textColor: Colors.black,
+                rayColor: const Color(0xFFF2B705),
+              ),
+              const SizedBox(height: 6),
+              Text('Pendakian',
+                  style: TextStyle(
+                      color: fg, fontSize: 9, fontWeight: FontWeight.w700)),
+              Text('${_maxElevationMeters.toStringAsFixed(0)} m',
+                  style: TextStyle(
+                      color: fg, fontSize: 18, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              _kayuahBrand(fontSize: 9, baseColor: fg),
+            ],
+          ),
+        ),
+      _TemplateStyle.waktuMulai => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('WAKTU MULAI',
+                  style: TextStyle(
+                      color: fg,
+                      fontSize: 7.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1)),
+              const SizedBox(height: 5),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: fg, width: 1.4),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(_modeIcon(_activity.mode),
+                        color: AppColors.signOrange, size: 15),
+                    const SizedBox(width: 5),
+                    Text(_startClock,
+                        style: TextStyle(
+                            color: fg,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              _kayuahBrand(fontSize: 9, baseColor: fg),
+            ],
+          ),
+        ),
+      _TemplateStyle.lokasi => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(_modeIcon(_activity.mode),
+                        color: AppColors.signOrange, size: 15),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(_locationLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: fg,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Container(height: 1.2, color: fg),
+                const SizedBox(height: 5),
+                _kayuahBrand(fontSize: 9, baseColor: fg),
+              ],
+            ),
+          ),
+        ),
+      _TemplateStyle.statistik3 => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _kayuahBrand(fontSize: 9, baseColor: fg),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(formatDistance(_activity.distanceMeters),
+                        style: TextStyle(
+                            color: fg,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900)),
+                    Text('${_activity.elevationGainMeters.toStringAsFixed(0)}m',
+                        style: TextStyle(
+                            color: fg,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900)),
+                    Text(formatDuration(_activity.durationSeconds),
+                        style: TextStyle(
+                            color: fg,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      _TemplateStyle.statistik6 => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _kayuahBrand(fontSize: 9, baseColor: fg),
+                const SizedBox(height: 6),
+                GridView.count(
+                  shrinkWrap: true,
+                  crossAxisCount: 3,
+                  childAspectRatio: 1.4,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: [
+                    for (final m in _sixMetrics)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(m.$1,
+                              maxLines: 1,
+                              style: TextStyle(color: fg, fontSize: 6)),
+                          Text(m.$2,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: fg,
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w900)),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      _TemplateStyle.ruteStatistik => Padding(
+          padding: const EdgeInsets.fromLTRB(12, 18, 12, 14),
+          child: Column(
+            children: [
+              Expanded(child: _stravaRouteBox(0.75, strokeWidth: 3.4)),
+              const SizedBox(height: 6),
+              _kayuahBrand(fontSize: 9, baseColor: fg),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(formatDistance(_activity.distanceMeters),
+                      style: TextStyle(
+                          color: fg,
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w900)),
+                  Text('${_activity.elevationGainMeters.toStringAsFixed(0)}m',
+                      style: TextStyle(
+                          color: fg,
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w900)),
+                  Text(formatDuration(_activity.durationSeconds),
+                      style: TextStyle(
+                          color: fg,
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w900)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      _TemplateStyle.ruteSaja => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
+          child: Column(
+            children: [
+              Expanded(child: _stravaRouteBox(0.85, strokeWidth: 3.8)),
+              const SizedBox(height: 8),
+              _kayuahBrand(fontSize: 9, baseColor: fg),
+            ],
+          ),
+        ),
+      _TemplateStyle.tiketMinggu => Center(
+          child: CustomPaint(
+            painter: _TicketBorderPainter(color: fg, strokeWidth: 1.4),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _kayuahBrand(fontSize: 9.5, baseColor: fg),
+                  const SizedBox(height: 8),
+                  Icon(_modeIcon(_activity.mode),
+                      color: AppColors.signOrange, size: 22),
+                  const SizedBox(height: 6),
+                  Text(_dayNameId,
+                      style: TextStyle(
+                          color: fg,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900)),
+                  Text(_shortDateId,
+                      style: TextStyle(
+                          color: fg, fontSize: 8, fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      _TemplateStyle.ruteTeksKanan => Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _kayuahBrand(fontSize: 9, baseColor: fg),
+              const SizedBox(height: 6),
+              Expanded(
+                child: Row(
+                  children: [
+                    Expanded(
+                        flex: 3, child: _stravaRouteBox(0.7, strokeWidth: 3)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      flex: 2,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (final m in _sixMetrics)
+                            Text(m.$2,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    color: fg,
+                                    fontSize: 7.5,
+                                    fontWeight: FontWeight.w900)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      _TemplateStyle.daftarRute => Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _stravaRouteBox(0.7, strokeWidth: 3)),
+              const SizedBox(height: 6),
+              _kayuahBrand(fontSize: 9, baseColor: fg),
+              const SizedBox(height: 4),
+              for (final m in _sixMetrics.take(4))
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(m.$1, style: TextStyle(color: fg, fontSize: 7.5)),
+                    Text(m.$2,
+                        style: TextStyle(
+                            color: fg,
+                            fontSize: 7.5,
+                            fontWeight: FontWeight.w900)),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      _TemplateStyle.daftarBawah => Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _kayuahBrand(fontSize: 9.5, baseColor: fg),
+              const SizedBox(height: 4),
+              for (final m in _sixMetrics)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(m.$1, style: TextStyle(color: fg, fontSize: 7.5)),
+                    Text(m.$2,
+                        style: TextStyle(
+                            color: fg,
+                            fontSize: 7.5,
+                            fontWeight: FontWeight.w900)),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      _TemplateStyle.vertikalRute || _TemplateStyle.verticalRouteStack => Stack(
+          fit: StackFit.expand,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: CustomPaint(
+                painter: RoutePainter(
+                  points: _activity.points,
+                  color: _customRouteColor ?? tpl.accent,
+                  strokeWidth: 3,
+                  showMarkers: false,
+                  useRainbowGradient:
+                      tpl.style == _TemplateStyle.verticalRouteStack &&
+                          _customRouteColor == null,
+                  neonEnabled: _neonEnabled,
+                ),
+              ),
+            ),
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _kayuahBrand(fontSize: 9.5, baseColor: fg),
+                  const SizedBox(height: 4),
+                  for (final m in _sixMetrics.take(4))
+                    Text(m.$2,
+                        style: TextStyle(
+                            color: fg,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      _TemplateStyle.vertikalTengah => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _kayuahBrand(fontSize: 9.5, baseColor: fg),
+              const SizedBox(height: 5),
+              for (final m in _sixMetrics)
+                Text(m.$2,
+                    style: TextStyle(
+                        color: fg,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900)),
+            ],
+          ),
+        ),
+      _TemplateStyle.kapsul => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var r = 0; r < 4; r++) ...[
+                  Row(
+                    children: [
+                      for (var c = 0; c < 2; c++) ...[
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: fg, width: 1),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              r == 0 && c == 0
+                                  ? 'KAYUAH'
+                                  : (r == 0 && c == 1
+                                      ? _shortDateId.toUpperCase()
+                                      : _sixMetrics[r * 2 + c - 2].$2),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: fg,
+                                  fontSize: 6.5,
+                                  fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ),
+                        if (c == 0) const SizedBox(width: 4),
+                      ],
+                    ],
+                  ),
+                  if (r < 3) const SizedBox(height: 4),
+                ],
+              ],
+            ),
+          ),
+        ),
+      _TemplateStyle.besar3Rute => Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(formatDistance(_activity.distanceMeters),
+                  style: TextStyle(
+                      color: fg, fontSize: 15, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text('${_activity.elevationGainMeters.toStringAsFixed(0)} m',
+                  style: TextStyle(
+                      color: fg, fontSize: 15, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text(formatDurationLong(_activity.durationSeconds),
+                  style: TextStyle(
+                      color: fg, fontSize: 14, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: 42,
+                height: 46,
+                child: _stravaRouteBox(0.65, strokeWidth: 2.8),
+              ),
+              const SizedBox(height: 6),
+              _kayuahBrand(fontSize: 8.5, baseColor: fg),
+            ],
+          ),
+        ),
+      _TemplateStyle.standard => Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('KAYUAH',
+                  style: TextStyle(
+                      color: fg, fontSize: 9, fontWeight: FontWeight.w900)),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: CustomPaint(
+                    painter: RoutePainter(
+                      points: _activity.points,
+                      color: _customRouteColor ?? tpl.accent,
+                      strokeWidth: 3.2,
+                      showMarkers: false,
+                      useRainbowGradient: _customRouteColor == null,
+                      neonEnabled: _neonEnabled,
+                    ),
+                  ),
+                ),
+              ),
+              Text(formatDistance(_activity.distanceMeters),
+                  style: TextStyle(
+                      color: fg, fontSize: 15, fontWeight: FontWeight.w900)),
+            ],
+          ),
+        ),
+    };
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (tpl.transparent)
+          ColoredBox(
+            color: darkBg,
+            child: Opacity(
+              opacity:
+                  isDarkCard && tpl.name != 'Transparan Hitam' ? 0.14 : 0.7,
+              child: const Checkerboard(),
+            ),
+          )
+        else if (tpl.photoFull)
+          const SamplePhotoArtwork()
+        else
+          ColoredBox(color: tpl.background ?? const Color(0xFF141514)),
+        body,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -730,32 +1391,7 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
-                                  if (tpl.transparent)
-                                    const ColoredBox(
-                                      color: Color(0xFF1F2224),
-                                      child: Checkerboard(),
-                                    )
-                                  else if (tpl.photoFull)
-                                    const SamplePhotoArtwork()
-                                  else
-                                    ColoredBox(
-                                      color: tpl.background ??
-                                          const Color(0xFF141514),
-                                    ),
-                                  Padding(
-                                    padding: const EdgeInsets.all(14),
-                                    child: CustomPaint(
-                                      painter: RoutePainter(
-                                        points: _activity.points,
-                                        color: _customRouteColor ?? tpl.accent,
-                                        strokeWidth: 4,
-                                        showMarkers: false,
-                                        useRainbowGradient:
-                                            _customRouteColor == null,
-                                        neonEnabled: _neonEnabled,
-                                      ),
-                                    ),
-                                  ),
+                                  _miniCardPreview(tpl),
                                   if (selected)
                                     const Positioned(
                                       right: 8,
@@ -799,339 +1435,219 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
                 },
               )
             : ListView(
-          controller: _scrollController,
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
-          children: [
-            _preview(),
-            const SizedBox(height: 18),
-            // Card 1: Gaya rute + toggle Efek Neon
-            _studioCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                controller: _scrollController,
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
                 children: [
-                  _routeColorPicker(),
-                  const SizedBox(height: 12),
-                  Divider(
-                    height: 1,
-                    color: scheme.outlineVariant.withValues(alpha: 0.55),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.auto_awesome_rounded,
-                        size: 18,
-                        color: AppColors.signOrange,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  _preview(),
+                  const SizedBox(height: 18),
+                  // Card 1: Gaya rute + toggle Efek Neon
+                  _studioCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _routeColorPicker(),
+                        const SizedBox(height: 12),
+                        Divider(
+                          height: 1,
+                          color: scheme.outlineVariant.withValues(alpha: 0.55),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
                           children: [
-                            const Text(
-                              'Efek neon rute',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
+                            const Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 18,
+                              color: AppColors.signOrange,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Efek neon rute',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Cahaya glow mengikuti warna rute pilihan',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            Text(
-                              'Cahaya glow mengikuti warna rute pilihan',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: scheme.onSurfaceVariant,
-                              ),
+                            Switch.adaptive(
+                              value: _neonEnabled,
+                              activeTrackColor: AppColors.signOrange,
+                              onChanged: (v) =>
+                                  setState(() => _neonEnabled = v),
                             ),
                           ],
                         ),
-                      ),
-                      Switch.adaptive(
-                        value: _neonEnabled,
-                        activeTrackColor: AppColors.signOrange,
-                        onChanged: (v) => setState(() => _neonEnabled = v),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            // Card 2: Pratinjau latar & foto aktivitas
-            _studioCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _studioLabel('Pratinjau latar'),
-                  const SizedBox(height: 8),
-                  _pillSelector<_PreviewBackdrop>(
-                    items: const [
-                      (_PreviewBackdrop.transparan, 'Transparan'),
-                      (_PreviewBackdrop.fotoGelap, 'Gelap'),
-                      (_PreviewBackdrop.fotoTerang, 'Terang'),
-                    ],
-                    selected: _backdrop,
-                    onChanged: (v) => setState(() => _backdrop = v),
-                  ),
-                  const SizedBox(height: 14),
-                  _studioLabel('Foto aktivitas'),
-                  const SizedBox(height: 8),
-                  _pillSelector<_PhotoPlacement>(
-                    items: const [
-                      (_PhotoPlacement.sudut, 'Sudut'),
-                      (_PhotoPlacement.latarPenuh, 'Penuh'),
-                      (_PhotoPlacement.tanpaFoto, 'Tanpa foto'),
-                    ],
-                    selected: _photoPlacement,
-                    onChanged: (v) => setState(() => _photoPlacement = v),
-                  ),
-                  if (_template.transparent) ...[
-                    const SizedBox(height: 14),
-                    _studioLabel('Warna teks transparan'),
-                    const SizedBox(height: 8),
-                    _pillSelector<bool>(
-                      items: const [
-                        (false, 'Putih'),
-                        (true, 'Hitam'),
                       ],
-                      selected: _transparentTextDark,
-                      onChanged: (v) =>
-                          setState(() => _transparentTextDark = v),
                     ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            // Card 3: Statistik yang ditampilkan
-            _studioCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _studioLabel(
-                    'Statistik yang ditampilkan',
-                    subtitle: 'Jarak utama selalu tampil.',
                   ),
                   const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final entry in const [
-                        ('energi', 'Kalori / BBM'),
-                        ('waktu', 'Waktu'),
-                        ('rataRata', 'Rata-rata'),
-                        ('maks', 'Maks'),
-                        ('elevasi', 'Elevasi'),
-                        ('pace', 'Pace'),
-                      ])
-                        _statToggleChip(
-                          entry.$2,
-                          _showStats[entry.$1] ?? false,
-                          (v) => setState(() => _showStats[entry.$1] = v),
-                        ),
-                      _statToggleChip(
-                        'Neon',
-                        _neonEnabled,
-                        (v) => setState(() => _neonEnabled = v),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            // Bar tombol aksi: Unduh & Bagikan satu baris rapi
-            Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 50,
-                    child: OutlinedButton.icon(
-                      onPressed: _exporting ? null : _exportPng,
-                      style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        side: BorderSide(color: scheme.outlineVariant),
-                      ),
-                      icon: const Icon(Icons.download_rounded, size: 19),
-                      label: const Text(
-                        'Unduh',
-                        maxLines: 1,
-                        style: TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: SizedBox(
-                    height: 50,
-                    child: FilledButton.icon(
-                      onPressed: _exporting ? null : _sharePng,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.signOrange,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      icon: _exporting
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.share_rounded, size: 19),
-                      label: const Text(
-                        'Bagikan PNG',
-                        maxLines: 1,
-                        style: TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              _template.transparent
-                  ? 'PNG transparan tersimpan di Galeri (Album Kayuah).'
-                  : 'Resolusi 3× · tersimpan otomatis ke Galeri (Album Kayuah).',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: scheme.onSurfaceVariant,
-                fontSize: 11.5,
-              ),
-            ),
-            const SizedBox(height: 22),
-            _studioLabel(
-              'Semua template (${_templates.length})',
-              subtitle: 'Ketuk kartu untuk memilih template.',
-            ),
-            const SizedBox(height: 12),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _templates.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 0.72,
-              ),
-              itemBuilder: (context, index) {
-                final tpl = _templates[index];
-                final selected = index == _templateIndex;
-                return InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () {
-                    setState(() => _templateIndex = index);
-                    if (_scrollController.hasClients) {
-                      _scrollController.animateTo(
-                        0,
-                        duration: const Duration(milliseconds: 350),
-                        curve: Curves.easeOutCubic,
-                      );
-                    }
-                  },
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: scheme.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: selected
-                            ? AppColors.signOrange
-                            : scheme.outlineVariant.withValues(alpha: 0.75),
-                        width: selected ? 2.2 : 1,
-                      ),
-                    ),
+                  // Card 2: Pratinjau latar & foto aktivitas
+                  _studioCard(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(14),
-                            ),
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                if (tpl.transparent)
-                                  const ColoredBox(
-                                    color: Color(0xFF1F2224),
-                                    child: Checkerboard(),
-                                  )
-                                else if (tpl.photoFull)
-                                  const SamplePhotoArtwork()
-                                else
-                                  ColoredBox(
-                                    color: tpl.background ??
-                                        const Color(0xFF141514),
-                                  ),
-                                Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: CustomPaint(
-                                    painter: RoutePainter(
-                                      points: _activity.points,
-                                      color: _customRouteColor ?? tpl.accent,
-                                      strokeWidth: 4,
-                                      showMarkers: false,
-                                      useRainbowGradient:
-                                          _customRouteColor == null,
-                                      neonEnabled: _neonEnabled,
-                                    ),
-                                  ),
-                                ),
-                                if (selected)
-                                  const Positioned(
-                                    right: 8,
-                                    top: 8,
-                                    child: CircleAvatar(
-                                      radius: 12,
-                                      backgroundColor: AppColors.signOrange,
-                                      child: Icon(
-                                        Icons.check_rounded,
-                                        color: Colors.white,
-                                        size: 15,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
+                        _studioLabel('Pratinjau latar'),
+                        const SizedBox(height: 8),
+                        _pillSelector<_PreviewBackdrop>(
+                          items: const [
+                            (_PreviewBackdrop.transparan, 'Transparan'),
+                            (_PreviewBackdrop.fotoGelap, 'Gelap'),
+                            (_PreviewBackdrop.fotoTerang, 'Terang'),
+                          ],
+                          selected: _backdrop,
+                          onChanged: (v) => setState(() => _backdrop = v),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-                          child: Text(
-                            tpl.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight:
-                                  selected ? FontWeight.w900 : FontWeight.w700,
-                              color: selected
-                                  ? AppColors.signOrange
-                                  : scheme.onSurface,
-                            ),
+                        const SizedBox(height: 14),
+                        _studioLabel('Foto aktivitas'),
+                        const SizedBox(height: 8),
+                        _pillSelector<_PhotoPlacement>(
+                          items: const [
+                            (_PhotoPlacement.sudut, 'Sudut'),
+                            (_PhotoPlacement.latarPenuh, 'Penuh'),
+                            (_PhotoPlacement.tanpaFoto, 'Tanpa foto'),
+                          ],
+                          selected: _photoPlacement,
+                          onChanged: (v) => setState(() => _photoPlacement = v),
+                        ),
+                        if (_template.transparent) ...[
+                          const SizedBox(height: 14),
+                          _studioLabel('Warna teks transparan'),
+                          const SizedBox(height: 8),
+                          _pillSelector<bool>(
+                            items: const [
+                              (false, 'Putih'),
+                              (true, 'Hitam'),
+                            ],
+                            selected: _transparentTextDark,
+                            onChanged: (v) =>
+                                setState(() => _transparentTextDark = v),
                           ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Card 3: Statistik yang ditampilkan
+                  _studioCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _studioLabel(
+                          'Statistik yang ditampilkan',
+                          subtitle: 'Jarak utama selalu tampil.',
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final entry in const [
+                              ('energi', 'Kalori / BBM'),
+                              ('waktu', 'Waktu'),
+                              ('rataRata', 'Rata-rata'),
+                              ('maks', 'Maks'),
+                              ('elevasi', 'Elevasi'),
+                              ('pace', 'Pace'),
+                            ])
+                              _statToggleChip(
+                                entry.$2,
+                                _showStats[entry.$1] ?? false,
+                                (v) => setState(() => _showStats[entry.$1] = v),
+                              ),
+                            _statToggleChip(
+                              'Neon',
+                              _neonEnabled,
+                              (v) => setState(() => _neonEnabled = v),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                );
-              },
-            ),
-          ],
-        ),
+                  const SizedBox(height: 18),
+                  // Bar tombol aksi: Unduh & Bagikan satu baris rapi
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 50,
+                          child: OutlinedButton.icon(
+                            onPressed: _exporting ? null : _exportPng,
+                            style: OutlinedButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              side: BorderSide(color: scheme.outlineVariant),
+                            ),
+                            icon: const Icon(Icons.download_rounded, size: 19),
+                            label: const Text(
+                              'Unduh',
+                              maxLines: 1,
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: SizedBox(
+                          height: 50,
+                          child: FilledButton.icon(
+                            onPressed: _exporting ? null : _sharePng,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.signOrange,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: _exporting
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.share_rounded, size: 19),
+                            label: const Text(
+                              'Bagikan PNG',
+                              maxLines: 1,
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    _template.transparent
+                        ? 'PNG transparan tersimpan di Galeri (Album Kayuah).'
+                        : 'Resolusi 3× · tersimpan otomatis ke Galeri (Album Kayuah).',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }
-
 }
