@@ -286,130 +286,322 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
     }
   }
 
+  Widget _studioCard({required Widget child}) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.72),
+        ),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _studioLabel(String title, {String? subtitle}) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.1,
+          ),
+        ),
+        if (subtitle != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _pillSelector<T>({
+    required List<(T, String)> items,
+    required T selected,
+    required ValueChanged<T> onChanged,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          for (final item in items)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onChanged(item.$1),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  decoration: BoxDecoration(
+                    color: item.$1 == selected
+                        ? AppColors.asphalt
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    item.$2,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: item.$1 == selected
+                          ? Colors.white
+                          : scheme.onSurface.withValues(alpha: 0.78),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statToggleChip(String label, bool active, ValueChanged<bool> onTap) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: () => onTap(!active),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: active
+              ? AppColors.signOrange.withValues(alpha: 0.12)
+              : scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: active
+                ? AppColors.signOrange.withValues(alpha: 0.65)
+                : scheme.outlineVariant.withValues(alpha: 0.6),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              active ? Icons.check_rounded : Icons.add_rounded,
+              size: 14,
+              color: active ? AppColors.signOrange : scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: active ? AppColors.asphalt : scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Studio Bagikan')),
       body: KayuhBackground(
         seed: 3,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
           children: [
-            const SectionTitle(
-              title: 'Pilih template',
-              subtitle:
-                  'Geser kiri/kanan pada pratinjau untuk mengganti template.',
-            ),
-            const SizedBox(height: 14),
             _preview(),
             const SizedBox(height: 18),
-            _routeColorPicker(),
-            const SizedBox(height: 18),
-            const SectionTitle(title: 'Pratinjau latar'),
-            const SizedBox(height: 10),
-            SegmentedButton<_PreviewBackdrop>(
-              segments: const [
-                ButtonSegment(
-                  value: _PreviewBackdrop.transparan,
-                  label: Text('Transparan'),
-                ),
-                ButtonSegment(
-                  value: _PreviewBackdrop.fotoGelap,
-                  label: Text('Foto gelap'),
-                ),
-                ButtonSegment(
-                  value: _PreviewBackdrop.fotoTerang,
-                  label: Text('Foto terang'),
-                ),
-              ],
-              selected: {_backdrop},
-              onSelectionChanged: (value) {
-                setState(() => _backdrop = value.first);
-              },
-            ),
-            const SizedBox(height: 18),
-            const SectionTitle(title: 'Foto aktivitas'),
-            const SizedBox(height: 10),
-            SegmentedButton<_PhotoPlacement>(
-              segments: const [
-                ButtonSegment(
-                  value: _PhotoPlacement.sudut,
-                  label: Text('Foto sudut'),
-                ),
-                ButtonSegment(
-                  value: _PhotoPlacement.latarPenuh,
-                  label: Text('Latar penuh'),
-                ),
-                ButtonSegment(
-                  value: _PhotoPlacement.tanpaFoto,
-                  label: Text('Tanpa foto'),
-                ),
-              ],
-              selected: {_photoPlacement},
-              onSelectionChanged: (value) {
-                setState(() => _photoPlacement = value.first);
-              },
-            ),
-            const SizedBox(height: 18),
-            const SectionTitle(
-              title: 'Statistik yang ditampilkan',
-              subtitle: 'Jarak besar selalu tampil.',
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final entry in const [
-                  ('energi', 'Kalori / BBM'),
-                  ('waktu', 'Waktu'),
-                  ('rataRata', 'Rata-rata'),
-                  ('maks', 'Maks'),
-                  ('elevasi', 'Elevasi'),
-                  ('pace', 'Pace'),
-                ])
-                  FilterChip(
-                    label: Text(entry.$2),
-                    selected: _showStats[entry.$1] ?? false,
-                    onSelected: (value) {
-                      setState(() => _showStats[entry.$1] = value);
-                    },
+            // Card 1: Gaya rute + toggle Efek Neon
+            _studioCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _routeColorPicker(),
+                  const SizedBox(height: 12),
+                  Divider(
+                    height: 1,
+                    color: scheme.outlineVariant.withValues(alpha: 0.55),
                   ),
-                FilterChip(
-                  label: const Text('Neon'),
-                  selected: _neonEnabled,
-                  onSelected: (value) {
-                    setState(() => _neonEnabled = value);
-                  },
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 18,
+                        color: AppColors.signOrange,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Efek neon rute',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              'Cahaya glow mengikuti warna rute pilihan',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch.adaptive(
+                        value: _neonEnabled,
+                        activeTrackColor: AppColors.signOrange,
+                        onChanged: (v) => setState(() => _neonEnabled = v),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 12),
+            // Card 2: Pratinjau latar & foto aktivitas
+            _studioCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _studioLabel('Pratinjau latar'),
+                  const SizedBox(height: 8),
+                  _pillSelector<_PreviewBackdrop>(
+                    items: const [
+                      (_PreviewBackdrop.transparan, 'Transparan'),
+                      (_PreviewBackdrop.fotoGelap, 'Gelap'),
+                      (_PreviewBackdrop.fotoTerang, 'Terang'),
+                    ],
+                    selected: _backdrop,
+                    onChanged: (v) => setState(() => _backdrop = v),
+                  ),
+                  const SizedBox(height: 14),
+                  _studioLabel('Foto aktivitas'),
+                  const SizedBox(height: 8),
+                  _pillSelector<_PhotoPlacement>(
+                    items: const [
+                      (_PhotoPlacement.sudut, 'Sudut'),
+                      (_PhotoPlacement.latarPenuh, 'Penuh'),
+                      (_PhotoPlacement.tanpaFoto, 'Tanpa foto'),
+                    ],
+                    selected: _photoPlacement,
+                    onChanged: (v) => setState(() => _photoPlacement = v),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Card 3: Statistik yang ditampilkan
+            _studioCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _studioLabel(
+                    'Statistik yang ditampilkan',
+                    subtitle: 'Jarak utama selalu tampil.',
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final entry in const [
+                        ('energi', 'Kalori / BBM'),
+                        ('waktu', 'Waktu'),
+                        ('rataRata', 'Rata-rata'),
+                        ('maks', 'Maks'),
+                        ('elevasi', 'Elevasi'),
+                        ('pace', 'Pace'),
+                      ])
+                        _statToggleChip(
+                          entry.$2,
+                          _showStats[entry.$1] ?? false,
+                          (v) => setState(() => _showStats[entry.$1] = v),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            // Bar tombol aksi: Unduh & Bagikan satu baris rapi
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _exporting ? null : _exportPng,
-                    icon: const Icon(Icons.download_outlined),
-                    label: const Text('Ekspor PNG'),
+                  child: SizedBox(
+                    height: 50,
+                    child: OutlinedButton.icon(
+                      onPressed: _exporting ? null : _exportPng,
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        side: BorderSide(color: scheme.outlineVariant),
+                      ),
+                      icon: const Icon(Icons.download_rounded, size: 19),
+                      label: const Text(
+                        'Unduh',
+                        maxLines: 1,
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   flex: 2,
-                  child: FilledButton.icon(
-                    onPressed: _exporting ? null : _sharePng,
-                    icon: _exporting
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.share_outlined),
-                    label: const Text('Bagikan PNG'),
+                  child: SizedBox(
+                    height: 50,
+                    child: FilledButton.icon(
+                      onPressed: _exporting ? null : _sharePng,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.signOrange,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: _exporting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.share_rounded, size: 19),
+                      label: const Text(
+                        'Bagikan PNG',
+                        maxLines: 1,
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -417,11 +609,12 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
             const SizedBox(height: 10),
             Text(
               _template.transparent
-                  ? 'Template ini diekspor sebagai PNG dengan latar benar-benar transparan.'
-                  : 'PNG diekspor pada resolusi 3× ukuran pratinjau.',
+                  ? 'PNG transparan tersimpan di Galeri (Album Kayuah).'
+                  : 'Resolusi 3× · tersimpan otomatis ke Galeri (Album Kayuah).',
+              textAlign: TextAlign.center,
               style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: 12,
+                color: scheme.onSurfaceVariant,
+                fontSize: 11.5,
               ),
             ),
           ],
