@@ -5,6 +5,7 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
     double fontSize = 18,
     Color baseColor = Colors.white,
     Color accentColor = AppColors.signOrange,
+    List<Shadow>? shadows,
   }) {
     return RichText(
       text: TextSpan(
@@ -13,6 +14,7 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
           fontWeight: FontWeight.w900,
           letterSpacing: 1.4,
           color: baseColor,
+          shadows: shadows,
         ),
         children: [
           const TextSpan(text: 'KA'),
@@ -349,13 +351,28 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = (constraints.maxWidth / 340).clamp(0.75, 1.15);
-        final shadow = template.transparent && fg == Colors.white
-            ? [
-                Shadow(
-                  color: Colors.black.withValues(alpha: 0.45),
-                  blurRadius: 8,
-                ),
-              ]
+        final shadow = template.transparent
+            ? (fg == Colors.white
+                ? [
+                    Shadow(
+                      color: Colors.black.withValues(alpha: 0.78),
+                      blurRadius: 10,
+                    ),
+                    Shadow(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      blurRadius: 3,
+                    ),
+                  ]
+                : [
+                    Shadow(
+                      color: Colors.white.withValues(alpha: 0.90),
+                      blurRadius: 10,
+                    ),
+                    Shadow(
+                      color: Colors.white.withValues(alpha: 0.75),
+                      blurRadius: 3,
+                    ),
+                  ])
             : null;
         Widget metric(String label, String value) => Padding(
               padding: EdgeInsets.symmetric(vertical: 7 * scale),
@@ -364,7 +381,7 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
                   Text(
                     label,
                     style: TextStyle(
-                      color: fg.withValues(alpha: 0.85),
+                      color: fg,
                       fontSize: 12 * scale,
                       fontWeight: FontWeight.w700,
                       shadows: shadow,
@@ -413,6 +430,7 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
                       fontSize: 19 * scale,
                       baseColor: fg,
                       accentColor: AppColors.signOrange,
+                      shadows: shadow,
                     ),
                     SizedBox(height: 10 * scale),
                     metric('Jarak', formatDistance(_activity.distanceMeters)),
