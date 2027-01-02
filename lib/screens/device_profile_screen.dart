@@ -11,6 +11,7 @@ import '../services/app_update_service.dart';
 import '../services/auth_service.dart';
 import '../services/database_helper.dart';
 import '../services/settings_service.dart';
+import '../services/social_service.dart';
 import '../services/voice_guide_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
