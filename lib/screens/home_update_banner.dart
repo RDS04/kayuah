@@ -1,6 +1,134 @@
 part of 'home_screen.dart';
 
 extension _HomeUpdateBanner on HomeScreenState {
+  Future<void> _showUpdatePopupDialog() async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogCtx) {
+        return ListenableBuilder(
+          listenable: AppUpdateService.instance,
+          builder: (context, _) {
+            final updater = AppUpdateService.instance;
+            final update = updater.availableUpdate;
+            if (update == null) {
+              return const SizedBox.shrink();
+            }
+            return AlertDialog(
+              backgroundColor: AppColors.asphalt,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+              ),
+              title: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.signOrange,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.system_update_rounded,
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Update APK Tersedia',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        Text(
+                          'v${AppUpdateService.currentVersion} → v${update.version}',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.72),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    updater.errorMessage ??
+                        (updater.downloading
+                            ? 'Mengunduh pembaruan (${(updater.downloadProgress * 100).round()}%)…'
+                            : update.notes),
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: 13.5,
+                      height: 1.4,
+                    ),
+                  ),
+                  if (updater.downloading) ...[
+                    const SizedBox(height: 14),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: updater.downloadProgress > 0
+                            ? updater.downloadProgress
+                            : null,
+                        minHeight: 6,
+                        color: AppColors.signOrange,
+                        backgroundColor: Colors.white.withValues(alpha: 0.16),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: updater.downloading
+                      ? null
+                      : () => Navigator.of(dialogCtx).pop(),
+                  child: Text(
+                    'Nanti',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.75),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                FilledButton.icon(
+                  onPressed: updater.downloading
+                      ? null
+                      : updater.downloadAndInstallUpdate,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.signOrange,
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: const Icon(Icons.download_rounded, size: 18),
+                  label: Text(
+                    updater.downloading ? 'Mengunduh…' : 'Update sekarang',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   Widget _updateOfferBanner() {
     return ListenableBuilder(
       listenable: AppUpdateService.instance,

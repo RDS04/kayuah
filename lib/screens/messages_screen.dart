@@ -286,7 +286,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         ? 'Tersampaikan sejak jam ${_formatClock(connectedTime)} '
                             '(${_formatElapsed(connectedTime)}). '
                             'Baterai ${ble.batteryPercent ?? 100}% · Sinyal ${ble.rssiDbm ?? '-'} dBm.'
-                        : 'Hubungkan perangkat Arduino UNO R4 (Kayuh-R4) lewat tombol Perangkat di Beranda.',
+                        : 'Hubungkan perangkat JEJAK by Kayuah lewat tombol Perangkat di Beranda.',
                     time: ble.isConnected
                         ? _formatClockAndElapsed(connectedTime)
                         : 'Siap',

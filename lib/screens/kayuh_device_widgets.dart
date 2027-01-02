@@ -131,7 +131,7 @@ extension _KayuhDeviceWidgets on _KayuhDeviceScreenState {
             Row(
               children: [
                 Text(
-                  terhubung ? _ble.deviceName : 'Kayuh UNO R4 / ESP32',
+                  terhubung ? _ble.deviceName : 'JEJAK by Kayuah',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 17,
@@ -244,7 +244,7 @@ extension _KayuhDeviceWidgets on _KayuhDeviceScreenState {
                     ),
               label: Text(
                 mencari
-                    ? 'Mencari Kayuh-R4…'
+                    ? 'Mencari JEJAK by Kayuah…'
                     : (terhubung ? 'Putuskan' : 'Hubungkan'),
                 style: const TextStyle(
                   fontSize: 16,
@@ -256,7 +256,7 @@ extension _KayuhDeviceWidgets on _KayuhDeviceScreenState {
             Text(
               terhubung
                   ? 'Terhubung langsung ke perangkat via Bluetooth BLE.'
-                  : 'Nyalakan Bluetooth HP & perangkat Kayuh-R4, lalu ketuk Hubungkan.',
+                  : 'Nyalakan Bluetooth HP & perangkat JEJAK by Kayuah, lalu ketuk Hubungkan.',
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 11.5, color: _abu),
             ),

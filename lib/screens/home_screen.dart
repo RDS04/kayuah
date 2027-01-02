@@ -85,12 +85,25 @@ class HomeScreenState extends State<HomeScreen>
     reload();
     _loadWeather();
     KayuhBleService.instance.addListener(_onBleChanged);
+    AppUpdateService.instance.addListener(_onUpdateChanged);
     unawaited(SocialService.instance.load(
       baseUrl: widget.settings.apiBaseUrl,
       userId: widget.settings.userId,
     ));
     unawaited(AppUpdateService.instance.checkForUpdate(silent: true));
     unawaited(StepMonitorService.instance.startMonitor());
+  }
+
+  String? _shownUpdatePopupVersion;
+
+  void _onUpdateChanged() {
+    final update = AppUpdateService.instance.availableUpdate;
+    if (update == null || !mounted) return;
+    if (_shownUpdatePopupVersion == update.version) return;
+    _shownUpdatePopupVersion = update.version;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showUpdatePopupDialog();
+    });
   }
 
   void _onBleChanged() {
@@ -134,6 +147,7 @@ class HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    AppUpdateService.instance.removeListener(_onUpdateChanged);
     KayuhBleService.instance.removeListener(_onBleChanged);
     _healthSweepController.dispose();
     super.dispose();

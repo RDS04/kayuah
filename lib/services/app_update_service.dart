@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AppUpdateInfo {
   final String version;
@@ -27,7 +28,7 @@ class AppUpdateService extends ChangeNotifier {
   AppUpdateService._();
   static final AppUpdateService instance = AppUpdateService._();
 
-  static const String currentVersion = '1.2.0';
+  static const String currentVersion = '1.3.0';
   static const String _releasesApi =
       'https://api.github.com/repos/RDS04/kayuah/releases/latest';
   static const String _versionJsonUrl =
@@ -71,6 +72,7 @@ class AppUpdateService extends ChangeNotifier {
         dismissedBanner = false;
         statusMessage = 'Update tersedia: v${found.version}';
         errorMessage = null;
+        unawaited(_notifyBackgroundUpdate(found));
       } else {
         availableUpdate = null;
         if (!silent) {
@@ -147,6 +149,22 @@ class AppUpdateService extends ChangeNotifier {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<void> _notifyBackgroundUpdate(AppUpdateInfo update) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      const key = 'last_notified_update_version';
+      if (prefs.getString(key) == update.version) return;
+      await prefs.setString(key, update.version);
+      await _updateChannel.invokeMethod<bool>('showUpdateNotification', {
+        'title': 'Update Baru Kayuah v${update.version}',
+        'body': update.notes.isNotEmpty
+            ? update.notes
+            : 'Versi terbaru aplikasi Kayuah tersedia. Ketuk untuk memperbarui.',
+      });
+    } catch (_) {}
   }
 
   Future<void> downloadAndInstallUpdate() async {

@@ -123,7 +123,7 @@ class KayuhBleService extends ChangeNotifier {
       if (target == null) {
         status = KayuhBleStatus.disconnected;
         errorMessage =
-            'Perangkat Kayuh-R4 tidak ditemukan. Pastikan alat menyala dan dekat HP.';
+            'Perangkat JEJAK by Kayuah tidak ditemukan. Pastikan alat menyala dan dekat HP.';
         notifyListeners();
         return;
       }

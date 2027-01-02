@@ -327,7 +327,7 @@ class _KayuhDeviceScreenState extends State<KayuhDeviceScreen>
       case KayuhBleStatus.connected:
         return 'Terhubung · ${_ble.deviceName}';
       case KayuhBleStatus.scanning:
-        return 'Mencari Kayuh-R4…';
+        return 'Mencari JEJAK by Kayuah…';
       case KayuhBleStatus.connecting:
         return 'Menyambungkan…';
       case KayuhBleStatus.disconnected:
