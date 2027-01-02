@@ -177,7 +177,10 @@ class HomeScreenState extends State<HomeScreen>
         baseUrl: widget.settings.apiBaseUrl,
         userId: widget.settings.userId,
       ),
-      const DailyStatsService().loadWeek(DateTime.now()),
+      const DailyStatsService().loadWeek(
+        DateTime.now(),
+        userId: widget.settings.userId,
+      ),
       DatabaseHelper.instance.getMessages(),
       if (widget.settings.userId > 0)
         const AuthService().fetchFollowProfile(
@@ -194,7 +197,9 @@ class HomeScreenState extends State<HomeScreen>
       else
         Future<Map<String, dynamic>?>.value(null),
     ]);
-    final bgStats = await StepMonitorService.instance.fetchTodayStats();
+    final bgStats = await StepMonitorService.instance.fetchTodayStats(
+      userId: widget.settings.userId,
+    );
     if (!mounted) return;
     final localMsgs = results[2] as List<Map<String, dynamic>>;
     final followData = results[3] as Map<String, dynamic>?;
@@ -230,7 +235,7 @@ class HomeScreenState extends State<HomeScreen>
     if (todayStat.calories < target) return;
 
     final prefs = await SharedPreferences.getInstance();
-    final todayKey = '${today.year}-${today.month}-${today.day}';
+    final todayKey = 'u${widget.settings.userId}_${today.year}-${today.month}-${today.day}';
     if (prefs.getString(_targetAnimDateKey) == todayKey) return;
     await prefs.setString(_targetAnimDateKey, todayKey);
     if (!mounted) return;

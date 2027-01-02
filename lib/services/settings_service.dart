@@ -247,14 +247,17 @@ class DailyStat {
 class DailyStatsService {
   const DailyStatsService();
 
-  String _key(DateTime date, String field) {
+  String _key(DateTime date, String field, int userId) {
     final y = date.year.toString().padLeft(4, '0');
     final m = date.month.toString().padLeft(2, '0');
     final d = date.day.toString().padLeft(2, '0');
-    return 'daily_$y$m${d}_$field';
+    return 'daily_u${userId}_$y$m${d}_$field';
   }
 
-  Future<List<DailyStat>> loadWeek(DateTime anyDayInWeek) async {
+  Future<List<DailyStat>> loadWeek(
+    DateTime anyDayInWeek, {
+    int userId = 0,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final monday = mondayOf(anyDayInWeek);
     final today = dateOnly(DateTime.now());
@@ -265,10 +268,11 @@ class DailyStatsService {
       }
       return DailyStat(
         date: date,
-        calories: prefs.getDouble(_key(date, 'calories')) ?? 0,
-        steps: prefs.getDouble(_key(date, 'steps')) ?? 0,
-        activeMinutes: prefs.getDouble(_key(date, 'activeMinutes')) ?? 0,
-        isSample: prefs.getBool(_key(date, 'isSample')) ?? false,
+        calories: prefs.getDouble(_key(date, 'calories', userId)) ?? 0,
+        steps: prefs.getDouble(_key(date, 'steps', userId)) ?? 0,
+        activeMinutes:
+            prefs.getDouble(_key(date, 'activeMinutes', userId)) ?? 0,
+        isSample: prefs.getBool(_key(date, 'isSample', userId)) ?? false,
       );
     });
   }

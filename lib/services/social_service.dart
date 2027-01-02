@@ -203,4 +203,12 @@ class SocialService extends ChangeNotifier {
     if (!_followingIds.contains(userId)) return;
     await toggleFollow(userId);
   }
+
+  void reset() {
+    _followingIds.clear();
+    _users = [];
+    _baseUrl = '';
+    _currentUserId = 0;
+    notifyListeners();
+  }
 }

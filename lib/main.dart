@@ -90,7 +90,8 @@ class _KayuhAppState extends State<KayuhApp> {
                       onAuthenticated: _setSettings,
                     )
                   : MainShell(
-                  isSenja: _isSenja,
+                      key: ValueKey(settings.userId),
+                      isSenja: _isSenja,
                   onThemeChanged: _setSenja,
                   settings: settings,
                   onSettingsChanged: _setSettings,

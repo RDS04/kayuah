@@ -330,8 +330,15 @@ extension _DeviceProfileSettings on DeviceProfileScreenState {
                 color: scheme.error.withValues(alpha: 0.8),
               ),
               onTap: () {
+                SocialService.instance.reset();
+                DatabaseHelper.instance.activeUserId = 0;
                 widget.onSettingsChanged(
-                  settings.copyWith(isLoggedIn: false),
+                  settings.copyWith(
+                    userId: 0,
+                    userName: '',
+                    userEmail: '',
+                    isLoggedIn: false,
+                  ),
                 );
               },
             ),
