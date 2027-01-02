@@ -30,7 +30,10 @@ extension _RecordTopHud on _RecordScreenState {
             : isPaused
                 ? 'Dijeda · ${c.mode.label}'
                 : isRec
-                    ? '${c.mode.label} · ${formatSpeed(c.currentSpeedKmh)}'
+                    ? (c.mode == ActivityMode.lari ||
+                            c.mode == ActivityMode.jalan)
+                        ? '${c.mode.label} · ${formatPace(c.currentSpeedKmh > 0.3 ? 3600 / c.currentSpeedKmh : 0)}'
+                        : '${c.mode.label} · ${formatSpeed(c.currentSpeedKmh)}'
                     : '${c.mode.label} · GPS${acc != null ? ' ±${acc.toStringAsFixed(0)}m' : ' siap'}';
 
     return Container(

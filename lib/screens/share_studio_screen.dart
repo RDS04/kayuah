@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:material_ui/material_ui.dart';
@@ -223,12 +224,31 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
     setState(() => _exporting = true);
     try {
       final file = await _capturePng();
+      if (file == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('PNG belum bisa dibuat.')),
+        );
+        return;
+      }
+      var savedToGallery = false;
+      if (!Platform.isIOS) {
+        try {
+          final fileName = 'kayuah-${DateTime.now().millisecondsSinceEpoch}.png';
+          final ok = await const MethodChannel('com.kayuh.kayuh/update')
+              .invokeMethod<bool>('saveImageToGallery', {
+            'path': file.path,
+            'name': fileName,
+          });
+          savedToGallery = ok == true;
+        } catch (_) {}
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            file == null
-                ? 'PNG belum bisa dibuat.'
+            savedToGallery
+                ? 'Gambar tersimpan di Galeri (Album Kayuah).'
                 : 'PNG tersimpan: ${file.path}',
           ),
         ),

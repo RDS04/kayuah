@@ -149,7 +149,23 @@ extension _RecordControlsSheet on _RecordScreenState {
                               _telemetryRow(context, [
                                 ('Jarak', formatDistance(c.distanceMeters), true),
                                 ('Waktu', formatDuration(c.elapsedSeconds), false),
-                                ('Kecepatan', formatSpeed(c.currentSpeedKmh), false),
+                                if (c.mode == ActivityMode.lari ||
+                                    c.mode == ActivityMode.jalan)
+                                  (
+                                    'Pace',
+                                    formatPace(
+                                      c.currentSpeedKmh > 0.3
+                                          ? 3600 / c.currentSpeedKmh
+                                          : 0,
+                                    ),
+                                    false,
+                                  )
+                                else
+                                  (
+                                    'Kecepatan',
+                                    formatSpeed(c.currentSpeedKmh),
+                                    false,
+                                  ),
                               ]),
                               Divider(
                                 height: 1,
@@ -158,7 +174,20 @@ extension _RecordControlsSheet on _RecordScreenState {
                                     .outlineVariant,
                               ),
                               _telemetryRow(context, [
-                                ('Rata-rata', formatSpeed(c.avgSpeedKmh), false),
+                                if (c.mode == ActivityMode.lari ||
+                                    c.mode == ActivityMode.jalan)
+                                  (
+                                    'Pace rata-rata',
+                                    formatPace(
+                                      c.distanceMeters > 0
+                                          ? c.elapsedSeconds /
+                                              (c.distanceMeters / 1000)
+                                          : 0,
+                                    ),
+                                    false,
+                                  )
+                                else
+                                  ('Rata-rata', formatSpeed(c.avgSpeedKmh), false),
                                 ('Elevasi', '${c.elevationGainMeters.toStringAsFixed(0)} m', false),
                                 (
                                   c.mode.isVehicle ? 'BBM' : 'Kalori',

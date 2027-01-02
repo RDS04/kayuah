@@ -210,6 +210,21 @@ class MainActivity : FlutterActivity() {
                         showUpdateNotification(title, body)
                         result.success(true)
                     }
+                    "saveImageToGallery" -> {
+                        val path = call.argument<String>("path")
+                        val fileName = call.argument<String>("name")
+                            ?: "kayuah_${System.currentTimeMillis()}.png"
+                        if (path.isNullOrBlank()) {
+                            result.error("INVALID_PATH", "Path gambar kosong", null)
+                        } else {
+                            try {
+                                val saved = saveImageToGallery(File(path), fileName)
+                                result.success(saved)
+                            } catch (e: Exception) {
+                                result.error("GALLERY_ERROR", e.message, null)
+                            }
+                        }
+                    }
                     "installApk" -> {
                         val path = call.argument<String>("path")
                         if (path.isNullOrBlank()) {
@@ -278,6 +293,51 @@ class MainActivity : FlutterActivity() {
         try {
             manager.notify(7711, notif)
         } catch (_: Exception) {}
+    }
+
+    private fun saveImageToGallery(srcFile: File, displayName: String): Boolean {
+        if (!srcFile.exists()) return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, displayName)
+                put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(
+                    android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+                    "${android.os.Environment.DIRECTORY_PICTURES}/Kayuah",
+                )
+                put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val resolver = contentResolver
+            val uri = resolver.insert(
+                android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                values,
+            ) ?: return false
+            resolver.openOutputStream(uri)?.use { out ->
+                srcFile.inputStream().use { input -> input.copyTo(out) }
+            } ?: return false
+            values.clear()
+            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            true
+        } else {
+            @Suppress("DEPRECATION")
+            val dir = File(
+                android.os.Environment.getExternalStoragePublicDirectory(
+                    android.os.Environment.DIRECTORY_PICTURES,
+                ),
+                "Kayuah",
+            )
+            dir.mkdirs()
+            val dst = File(dir, displayName)
+            srcFile.copyTo(dst, overwrite = true)
+            android.media.MediaScannerConnection.scanFile(
+                this,
+                arrayOf(dst.absolutePath),
+                arrayOf("image/png"),
+                null,
+            )
+            true
+        }
     }
 
     override fun onRequestPermissionsResult(

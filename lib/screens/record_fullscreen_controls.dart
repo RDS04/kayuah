@@ -47,10 +47,21 @@ extension _RecordFullscreenControls on _RecordScreenState {
                     width: 1,
                     color: Colors.white.withValues(alpha: 0.14),
                   ),
-                  _miniMetric(
-                    'KECEPATAN',
-                    formatSpeed(c.currentSpeedKmh),
-                  ),
+                  if (c.mode == ActivityMode.lari ||
+                      c.mode == ActivityMode.jalan)
+                    _miniMetric(
+                      'PACE',
+                      formatPace(
+                        c.currentSpeedKmh > 0.3
+                            ? 3600 / c.currentSpeedKmh
+                            : 0,
+                      ),
+                    )
+                  else
+                    _miniMetric(
+                      'KECEPATAN',
+                      formatSpeed(c.currentSpeedKmh),
+                    ),
                 ],
               ),
             ),
