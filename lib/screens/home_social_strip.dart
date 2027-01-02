@@ -143,7 +143,25 @@ extension _HomeSocialStrip on HomeScreenState {
                             height: 32,
                             child: following
                                 ? OutlinedButton(
-                                    onPressed: () => social.unfollow(u.id),
+                                    onPressed: () async {
+                                      final ok =
+                                          await confirmFollowToggleDialog(
+                                        context,
+                                        userName: u.name,
+                                        currentlyFollowing: true,
+                                      );
+                                      if (!ok || !context.mounted) return;
+                                      await social.unfollow(u.id);
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Berhenti mengikuti ${u.name}.',
+                                          ),
+                                        ),
+                                      );
+                                    },
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: scheme.onSurface,
                                       side: BorderSide(
@@ -163,7 +181,25 @@ extension _HomeSocialStrip on HomeScreenState {
                                     ),
                                   )
                                 : FilledButton(
-                                    onPressed: () => social.toggleFollow(u.id),
+                                    onPressed: () async {
+                                      final ok =
+                                          await confirmFollowToggleDialog(
+                                        context,
+                                        userName: u.name,
+                                        currentlyFollowing: false,
+                                      );
+                                      if (!ok || !context.mounted) return;
+                                      await social.toggleFollow(u.id);
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Berhasil mengikuti ${u.name}.',
+                                          ),
+                                        ),
+                                      );
+                                    },
                                     style: FilledButton.styleFrom(
                                       backgroundColor: AppColors.signOrange,
                                       foregroundColor: Colors.white,

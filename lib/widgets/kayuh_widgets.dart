@@ -99,6 +99,43 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
+/// Dialog konfirmasi saat mengikuti atau batal mengikuti akun pengguna lain.
+Future<bool> confirmFollowToggleDialog(
+  BuildContext context, {
+  required String userName,
+  required bool currentlyFollowing,
+}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(
+        currentlyFollowing ? 'Batal mengikuti?' : 'Ikuti akun ini?',
+      ),
+      content: Text(
+        currentlyFollowing
+            ? 'Apakah kamu yakin ingin berhenti mengikuti $userName?'
+            : 'Apakah kamu ingin mengikuti akun $userName?',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(currentlyFollowing ? 'Tidak' : 'Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          style: FilledButton.styleFrom(
+            backgroundColor: currentlyFollowing
+                ? Theme.of(ctx).colorScheme.error
+                : AppColors.signOrange,
+          ),
+          child: Text(currentlyFollowing ? 'Batal Ikuti' : 'Ikuti'),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
 /// Latar bersih dan tenang untuk setiap layar Kayuh.
 class KayuhBackground extends StatelessWidget {
   final Widget child;

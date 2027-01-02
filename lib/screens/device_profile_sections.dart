@@ -133,6 +133,13 @@ extension _DeviceProfileSections on DeviceProfileScreenState {
                           onPressed: widget.settings.userId <= 0
                               ? null
                               : () async {
+                                  final confirmed =
+                                      await confirmFollowToggleDialog(
+                                    context,
+                                    userName: person.name,
+                                    currentlyFollowing: person.following,
+                                  );
+                                  if (!confirmed || !context.mounted) return;
                                   final res =
                                       await const AuthService().toggleFollowUser(
                                     baseUrl: widget.settings.apiBaseUrl,
@@ -152,6 +159,18 @@ extension _DeviceProfileSections on DeviceProfileScreenState {
                                       _following = newFollowingCount;
                                     }
                                   });
+                                  if (sheetContext.mounted) {
+                                    ScaffoldMessenger.of(sheetContext)
+                                        .showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          isNowFollowing
+                                              ? 'Berhasil mengikuti ${person.name}.'
+                                              : 'Berhenti mengikuti ${person.name}.',
+                                        ),
+                                      ),
+                                    );
+                                  }
                                 },
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.signOrange,
@@ -304,27 +323,6 @@ extension _DeviceProfileSections on DeviceProfileScreenState {
                   ),
                   const SizedBox(width: 28),
                   _followStat('Pengikut', formatNumber(_followers)),
-                  const Spacer(),
-                  OutlinedButton(
-                    onPressed: _openMutualPeople,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.signOrange,
-                      side: const BorderSide(color: AppColors.signOrange),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                    ),
-                    child: const Text(
-                      'Ikuti Akun',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ],

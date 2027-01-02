@@ -5,6 +5,7 @@ import '../services/settings_service.dart';
 import '../services/social_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/kayuh_widgets.dart';
 import 'activity_detail_screen.dart';
 
 /// Halaman profil pengguna lain: tampilkan info, tombol Ikuti / Batal Ikuti,
@@ -118,7 +119,23 @@ class UserProfileScreen extends StatelessWidget {
                       width: double.infinity,
                       child: following
                           ? OutlinedButton.icon(
-                              onPressed: () => social.unfollow(user.id),
+                              onPressed: () async {
+                                final ok = await confirmFollowToggleDialog(
+                                  context,
+                                  userName: user.name,
+                                  currentlyFollowing: true,
+                                );
+                                if (!ok || !context.mounted) return;
+                                await social.unfollow(user.id);
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Berhenti mengikuti ${user.name}.',
+                                    ),
+                                  ),
+                                );
+                              },
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: Colors.white,
                                 side: BorderSide(
@@ -138,7 +155,23 @@ class UserProfileScreen extends StatelessWidget {
                               ),
                             )
                           : FilledButton.icon(
-                              onPressed: () => social.toggleFollow(user.id),
+                              onPressed: () async {
+                                final ok = await confirmFollowToggleDialog(
+                                  context,
+                                  userName: user.name,
+                                  currentlyFollowing: false,
+                                );
+                                if (!ok || !context.mounted) return;
+                                await social.toggleFollow(user.id);
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Berhasil mengikuti ${user.name}.',
+                                    ),
+                                  ),
+                                );
+                              },
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppColors.signOrange,
                                 foregroundColor: Colors.white,
@@ -194,7 +227,23 @@ class UserProfileScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       FilledButton(
-                        onPressed: () => social.toggleFollow(user.id),
+                        onPressed: () async {
+                          final ok = await confirmFollowToggleDialog(
+                            context,
+                            userName: user.name,
+                            currentlyFollowing: false,
+                          );
+                          if (!ok || !context.mounted) return;
+                          await social.toggleFollow(user.id);
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Berhasil mengikuti ${user.name}.',
+                              ),
+                            ),
+                          );
+                        },
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.signOrange,
                         ),
