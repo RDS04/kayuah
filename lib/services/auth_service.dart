@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/activity.dart';
 
@@ -29,6 +30,64 @@ class AuthUser {
 /// Menghubungkan layar Sign Up & Login ke API server MySQL (`kayuah`).
 class AuthService {
   const AuthService();
+
+  static const String _tokenPrefsKey = 'kayuah_api_token';
+
+  static Future<String?> getToken() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final t = prefs.getString(_tokenPrefsKey);
+      return (t != null && t.isNotEmpty) ? t : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> _saveToken(dynamic rawToken) async {
+    if (rawToken is! String || rawToken.trim().isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_tokenPrefsKey, rawToken.trim());
+    } catch (_) {}
+  }
+
+  static Future<void> clearToken() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_tokenPrefsKey);
+    } catch (_) {}
+  }
+
+  Future<Map<String, String>> _authHeaders({bool jsonContent = false}) async {
+    final headers = <String, String>{'Accept': 'application/json'};
+    if (jsonContent) {
+      headers['Content-Type'] = 'application/json';
+    }
+    final token = await getToken();
+    if (token != null) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    return headers;
+  }
+
+  Future<void> logout({required String baseUrl}) async {
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final token = await getToken();
+    if (token != null && cleanBase.isNotEmpty) {
+      try {
+        await http
+            .post(
+              Uri.parse('$cleanBase/api/logout'),
+              headers: {
+                'Accept': 'application/json',
+                'Authorization': 'Bearer $token',
+              },
+            )
+            .timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
+    await clearToken();
+  }
 
   Future<AuthUser> signUp({
     required String baseUrl,
@@ -89,6 +148,7 @@ class AuthService {
       final response = await http.get(uri).timeout(const Duration(seconds: 6));
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (data['status'] == 'done' && data['user'] is Map) {
+        await _saveToken(data['token']);
         return AuthUser.fromMap(
           Map<String, dynamic>.from(data['user'] as Map),
         );
@@ -126,6 +186,7 @@ class AuthService {
           response.statusCode < 300 &&
           data['ok'] == true &&
           data['user'] is Map) {
+        await _saveToken(data['token']);
         return AuthUser.fromMap(
           Map<String, dynamic>.from(data['user'] as Map),
         );
@@ -172,7 +233,7 @@ class AuthService {
       await http
           .post(
             uri,
-            headers: const {'Content-Type': 'application/json'},
+            headers: await _authHeaders(jsonContent: true),
             body: jsonEncode({
               'userId': userId,
               'title': activity.title,
@@ -212,7 +273,9 @@ class AuthService {
       '&startTime=${Uri.encodeQueryComponent(activity.startTime.toIso8601String())}',
     );
     try {
-      await http.delete(uri).timeout(const Duration(seconds: 8));
+      await http
+          .delete(uri, headers: await _authHeaders())
+          .timeout(const Duration(seconds: 8));
     } catch (_) {}
   }
 
@@ -225,8 +288,9 @@ class AuthService {
     final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$cleanBase/api/activities?userId=$userId');
     try {
-      final response =
-          await http.get(uri).timeout(const Duration(seconds: 10));
+      final response = await http
+          .get(uri, headers: await _authHeaders())
+          .timeout(const Duration(seconds: 10));
       if (response.statusCode != 200) return const [];
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (data['ok'] != true || data['activities'] is! List) return const [];
@@ -274,7 +338,7 @@ class AuthService {
       await http
           .post(
             uri,
-            headers: const {'Content-Type': 'application/json'},
+            headers: await _authHeaders(jsonContent: true),
             body: jsonEncode({
               'userId': userId,
               'areaId': areaId,
@@ -297,8 +361,9 @@ class AuthService {
     final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$cleanBase/api/offline-maps?userId=$userId');
     try {
-      final response =
-          await http.get(uri).timeout(const Duration(seconds: 8));
+      final response = await http
+          .get(uri, headers: await _authHeaders())
+          .timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) return const [];
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (data['ok'] != true || data['maps'] is! List) return const [];
@@ -322,7 +387,9 @@ class AuthService {
       '$cleanBase/api/offline-maps?userId=$userId&areaId=${Uri.encodeQueryComponent(areaId)}',
     );
     try {
-      await http.delete(uri).timeout(const Duration(seconds: 8));
+      await http
+          .delete(uri, headers: await _authHeaders())
+          .timeout(const Duration(seconds: 8));
     } catch (_) {}
   }
 
@@ -335,7 +402,9 @@ class AuthService {
     final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$cleanBase/api/profile/follows?userId=$userId');
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 8));
+      final response = await http
+          .get(uri, headers: await _authHeaders())
+          .timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) return null;
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (data['ok'] != true) return null;
@@ -360,7 +429,7 @@ class AuthService {
       final response = await http
           .post(
             uri,
-            headers: const {'Content-Type': 'application/json'},
+            headers: await _authHeaders(jsonContent: true),
             body: jsonEncode({
               'followerId': followerId,
               'followingId': followingId,
@@ -385,7 +454,9 @@ class AuthService {
     final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$cleanBase/api/messages?userId=$userId');
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 8));
+      final response = await http
+          .get(uri, headers: await _authHeaders())
+          .timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) return null;
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (data['ok'] != true) return null;
@@ -410,7 +481,7 @@ class AuthService {
       await http
           .post(
             uri,
-            headers: const {'Content-Type': 'application/json'},
+            headers: await _authHeaders(jsonContent: true),
             body: jsonEncode({
               'userId': userId,
               'type': type,
@@ -434,7 +505,7 @@ class AuthService {
       await http
           .post(
             uri,
-            headers: const {'Content-Type': 'application/json'},
+            headers: await _authHeaders(jsonContent: true),
             body: jsonEncode({'userId': userId}),
           )
           .timeout(const Duration(seconds: 6));
@@ -471,7 +542,7 @@ class AuthService {
       final response = await http
           .post(
             uri,
-            headers: const {'Content-Type': 'application/json'},
+            headers: await _authHeaders(jsonContent: true),
             body: jsonEncode({'userId': userId}),
           )
           .timeout(const Duration(seconds: 8));

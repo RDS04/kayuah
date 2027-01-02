@@ -331,6 +331,7 @@ extension _DeviceProfileSettings on DeviceProfileScreenState {
                 color: scheme.error.withValues(alpha: 0.8),
               ),
               onTap: () {
+                const AuthService().logout(baseUrl: settings.apiBaseUrl);
                 SocialService.instance.reset();
                 DatabaseHelper.instance.activeUserId = 0;
                 widget.onSettingsChanged(

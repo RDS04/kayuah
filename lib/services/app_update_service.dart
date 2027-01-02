@@ -13,12 +13,14 @@ class AppUpdateInfo {
   final String notes;
   final String? apkUrl;
   final String releaseUrl;
+  final bool forceUpdate;
 
   const AppUpdateInfo({
     required this.version,
     required this.notes,
     required this.apkUrl,
     required this.releaseUrl,
+    this.forceUpdate = false,
   });
 }
 
@@ -28,7 +30,7 @@ class AppUpdateService extends ChangeNotifier {
   AppUpdateService._();
   static final AppUpdateService instance = AppUpdateService._();
 
-  static const String currentVersion = '1.6.0';
+  static const String currentVersion = '1.7.0';
   static const String _releasesApi =
       'https://api.github.com/repos/RDS04/kayuah/releases/latest';
   static const String _versionJsonUrl =
@@ -168,12 +170,19 @@ class AppUpdateService extends ChangeNotifier {
           .replaceFirst(RegExp(r'^[vV]'), '')
           .trim();
       if (version.isEmpty) return null;
+      final minSupported = (data['min_supported_version'] as String? ?? '')
+          .replaceFirst(RegExp(r'^[vV]'), '')
+          .trim();
+      final force = data['force_update'] == true ||
+          (minSupported.isNotEmpty &&
+              _isNewerVersion(minSupported, currentVersion));
       return AppUpdateInfo(
         version: version,
         notes: _sanitizeUpdateNotes(data['notes'] as String?),
         apkUrl: data['apkUrl'] as String?,
         releaseUrl: (data['releaseUrl'] as String?) ??
             'https://github.com/RDS04/kayuah/releases',
+        forceUpdate: force,
       );
     } catch (_) {
       return null;
