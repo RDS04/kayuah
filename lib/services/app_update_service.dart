@@ -58,7 +58,7 @@ class AppUpdateService extends ChangeNotifier {
     if (checking || downloading) return;
     checking = true;
     if (!silent) {
-      statusMessage = 'Memeriksa pembaruan…';
+      statusMessage = 'Memeriksa pembaruanâ€¦';
       errorMessage = null;
     }
     notifyListeners();
@@ -115,9 +115,7 @@ class AppUpdateService extends ChangeNotifier {
       }
       return AppUpdateInfo(
         version: version,
-        notes: (data['body'] as String?)?.trim().isNotEmpty == true
-            ? (data['body'] as String).trim()
-            : 'Pembaruan performa dan perbaikan fitur terbaru.',
+        notes: _sanitizeUpdateNotes(data['body'] as String?),
         apkUrl: apkUrl,
         releaseUrl: (data['html_url'] as String?) ??
             'https://github.com/RDS04/kayuah/releases',
@@ -125,6 +123,38 @@ class AppUpdateService extends ChangeNotifier {
     } catch (_) {
       return null;
     }
+  }
+
+  static String _sanitizeUpdateNotes(String? raw) {
+    const fallback = 'Pembaruan performa dan perbaikan fitur terbaru.';
+    if (raw == null || raw.trim().isEmpty) return fallback;
+    // Hapus nama file kode (mis. app_update_service.dart, pubspec.yaml, dsb.)
+    final cleanedLines = raw
+        .split('\n')
+        .map((line) {
+          var s = line
+              .replaceAll(
+                RegExp(
+                  r'\b[\w./\\-]+\.(dart|kt|kts|yaml|yml|json|xml|plist|gradle|md)\b',
+                  caseSensitive: false,
+                ),
+                '',
+              )
+              .replaceAll(RegExp(r'\s+di\s+dan\s+', caseSensitive: false), ' ')
+              .replaceAll(RegExp(r'\s{2,}'), ' ')
+              .trim();
+          s = s
+              .replaceAll(
+                RegExp(r'\b(di|pada|dan)\s*$', caseSensitive: false),
+                '',
+              )
+              .trim();
+          return s;
+        })
+        .where((line) => line.isNotEmpty)
+        .toList();
+    final result = cleanedLines.join('\n').trim();
+    return result.isEmpty ? fallback : result;
   }
 
   Future<AppUpdateInfo?> _fetchFromVersionJson() async {
@@ -140,8 +170,7 @@ class AppUpdateService extends ChangeNotifier {
       if (version.isEmpty) return null;
       return AppUpdateInfo(
         version: version,
-        notes: (data['notes'] as String?)?.trim() ??
-            'Pembaruan performa dan fitur terbaru.',
+        notes: _sanitizeUpdateNotes(data['notes'] as String?),
         apkUrl: data['apkUrl'] as String?,
         releaseUrl: (data['releaseUrl'] as String?) ??
             'https://github.com/RDS04/kayuah/releases',
@@ -184,7 +213,7 @@ class AppUpdateService extends ChangeNotifier {
     downloading = true;
     downloadProgress = 0.0;
     errorMessage = null;
-    statusMessage = 'Mengunduh v${update.version}…';
+    statusMessage = 'Mengunduh v${update.version}â€¦';
     notifyListeners();
 
     final client = http.Client();
@@ -209,7 +238,7 @@ class AppUpdateService extends ChangeNotifier {
         }
       }
       await sink.close();
-      statusMessage = 'Membuka pemasang APK…';
+      statusMessage = 'Membuka pemasang APKâ€¦';
       downloading = false;
       notifyListeners();
 

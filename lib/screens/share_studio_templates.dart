@@ -347,10 +347,10 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
   Widget _verticalRouteStackArtwork() {
     final template = _template;
     final fg = template.foreground;
-    final isTransparanAspal =
-        template.transparent && template.name == 'Transparan Aspal';
-    final metricFg = isTransparanAspal ? Colors.white : fg;
-    final brandBaseColor = isTransparanAspal ? AppColors.asphalt : fg;
+    final isTransparanHitam =
+        template.transparent && template.name == 'Transparan Hitam';
+    final metricFg = isTransparanHitam ? Colors.black : fg;
+    final brandBaseColor = isTransparanHitam ? Colors.black : fg;
     final routeColor = _customRouteColor ?? template.accent;
     return LayoutBuilder(
       builder: (context, constraints) {

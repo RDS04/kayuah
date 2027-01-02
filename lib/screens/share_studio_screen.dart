@@ -122,9 +122,9 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
       style: _TemplateStyle.verticalRouteStack,
     ),
     _ShareTemplate(
-      name: 'Transparan Aspal',
+      name: 'Transparan Hitam',
       background: null,
-      foreground: AppColors.asphalt,
+      foreground: Colors.black,
       accent: AppColors.signOrange,
       transparent: true,
       style: _TemplateStyle.verticalRouteStack,
