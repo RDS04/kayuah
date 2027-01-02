@@ -6,7 +6,6 @@ class KayuahAuth extends StatefulWidget {
   final void Function(String email, String password)? onLoginWithPassword;
   final void Function(String nama, String email, String password)?
       onRegisterWithPassword;
-  final VoidCallback? onGuest;
   final VoidCallback? onGoogle;
   final VoidCallback? onServerSettings;
   final bool loading;
@@ -18,7 +17,6 @@ class KayuahAuth extends StatefulWidget {
     this.onRegister,
     this.onLoginWithPassword,
     this.onRegisterWithPassword,
-    this.onGuest,
     this.onGoogle,
     this.onServerSettings,
     this.loading = false,

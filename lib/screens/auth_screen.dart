@@ -199,19 +199,6 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  void _handleGuest() {
-    DatabaseHelper.instance.activeUserId = 0;
-    widget.onAuthenticated(
-      widget.settings.copyWith(
-        userId: 0,
-        userName: 'Tamu Kayuah',
-        userEmail: '',
-        isLoggedIn: true,
-        apiBaseUrl: _serverUrl,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return KayuahAuth(
@@ -229,7 +216,6 @@ class _AuthScreenState extends State<AuthScreen> {
         email: email,
         password: password,
       ),
-      onGuest: _handleGuest,
       onGoogle: _handleGoogle,
     );
   }
