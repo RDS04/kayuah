@@ -293,6 +293,7 @@ class DatabaseHelper {
   }
 
   static Future<List<ActivityModel>>? _activeSync;
+  static int? _activeSyncUserId;
 
   bool _isSameActivity(ActivityModel a, ActivityModel b) {
     if (a.title.trim().toLowerCase() != b.title.trim().toLowerCase()) {
@@ -325,13 +326,20 @@ class DatabaseHelper {
     required String baseUrl,
     required int userId,
   }) async {
-    if (_activeSync != null) return _activeSync!;
+    activeUserId = userId;
+    if (_activeSync != null && _activeSyncUserId == userId) {
+      return _activeSync!;
+    }
     final future = _runSyncAndLoadActivities(baseUrl: baseUrl, userId: userId);
     _activeSync = future;
+    _activeSyncUserId = userId;
     try {
       return await future;
     } finally {
-      _activeSync = null;
+      if (identical(_activeSync, future)) {
+        _activeSync = null;
+        _activeSyncUserId = null;
+      }
     }
   }
 

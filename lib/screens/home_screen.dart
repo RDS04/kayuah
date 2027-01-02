@@ -139,6 +139,19 @@ class HomeScreenState extends State<HomeScreen>
   @override
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.settings.userId != widget.settings.userId) {
+      DatabaseHelper.instance.activeUserId = widget.settings.userId;
+      setState(() {
+        _activities = [];
+        _weekStats = [];
+        _bgStepStats = const BackgroundStepStats();
+        _followers = [];
+        _storedMessages = [];
+        _loading = true;
+      });
+      unawaited(reload());
+      return;
+    }
     if (oldWidget.settings.dailyCalorieTarget !=
         widget.settings.dailyCalorieTarget) {
       unawaited(_checkDailyCalorieCelebration());

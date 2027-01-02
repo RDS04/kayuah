@@ -61,3 +61,17 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// Salin hasil build rilis menjadi build/app/outputs/flutter-apk/kayuah.apk
+// sambil tetap mempertahankan app-release.apk agar CLI Flutter tidak error.
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    doLast {
+        val src = layout.buildDirectory.file("outputs/apk/release/app-release.apk").get().asFile
+        val outDir = rootProject.file("../build/app/outputs/flutter-apk")
+        outDir.mkdirs()
+        val dst = File(outDir, "kayuah.apk")
+        if (src.exists()) {
+            src.copyTo(dst, overwrite = true)
+        }
+    }
+}

@@ -28,7 +28,7 @@ class AppUpdateService extends ChangeNotifier {
   AppUpdateService._();
   static final AppUpdateService instance = AppUpdateService._();
 
-  static const String currentVersion = '1.3.0';
+  static const String currentVersion = '1.4.0';
   static const String _releasesApi =
       'https://api.github.com/repos/RDS04/kayuah/releases/latest';
   static const String _versionJsonUrl =

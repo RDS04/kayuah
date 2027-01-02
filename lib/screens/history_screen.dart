@@ -93,6 +93,19 @@ class HistoryScreenState extends State<HistoryScreen> {
     reload();
   }
 
+  @override
+  void didUpdateWidget(covariant HistoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.settings.userId != widget.settings.userId) {
+      DatabaseHelper.instance.activeUserId = widget.settings.userId;
+      setState(() {
+        _activities = [];
+        _loading = true;
+      });
+      reload();
+    }
+  }
+
   Future<void> reload() async {
     final data = await DatabaseHelper.instance.syncAndLoadActivities(
       baseUrl: widget.settings.apiBaseUrl,
