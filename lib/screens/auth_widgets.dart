@@ -63,35 +63,7 @@ extension _AuthWidgets on _KayuahAuthState {
                             ],
                           ),
                         ),
-                        if (_isLogin) ...[
-                          const SizedBox(height: 14),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Text(
-                                'Belum mau daftar? ',
-                                style: TextStyle(
-                                  color: Color(0xFF6B7069),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              GestureDetector(
-                                onTap: widget.loading ? null : widget.onGuest,
-                                child: const Text(
-                                  'Lanjut sebagai tamu',
-                                  style: TextStyle(
-                                    color: _black,
-                                    fontWeight: FontWeight.w800,
-                                    decoration: TextDecoration.underline,
-                                    decorationColor: _orange,
-                                    decorationThickness: 2,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 16),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [

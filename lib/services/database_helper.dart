@@ -292,42 +292,107 @@ class DatabaseHelper {
     );
   }
 
+  static Future<List<ActivityModel>>? _activeSync;
+
+  bool _isSameActivity(ActivityModel a, ActivityModel b) {
+    if (a.title.trim().toLowerCase() != b.title.trim().toLowerCase()) {
+      return false;
+    }
+    if (a.sportType.trim().toLowerCase() != b.sportType.trim().toLowerCase()) {
+      return false;
+    }
+    if ((a.distanceMeters - b.distanceMeters).abs() > 1.5) return false;
+    if ((a.durationSeconds - b.durationSeconds).abs() > 2) return false;
+    final dtSec = a.startTime.toUtc().difference(b.startTime.toUtc()).inSeconds.abs();
+    // Cocokkan bila selisih waktu <= 120 detik ATAU beda tanggal tidak melebihi 1 hari
+    // (mengantisipasi perbedaan zona waktu lokal/UTC antara SQLite dan MySQL).
+    if (dtSec <= 120) return true;
+    final sameMinuteOfDay =
+        a.startTime.hour == b.startTime.hour &&
+        a.startTime.minute == b.startTime.minute &&
+        (a.startTime.difference(b.startTime).inHours).abs() <= 24;
+    if (sameMinuteOfDay) return true;
+    final sameCalendarDay = a.startTime.year == b.startTime.year &&
+        a.startTime.month == b.startTime.month &&
+        a.startTime.day == b.startTime.day &&
+        a.distanceMeters > 0;
+    return sameCalendarDay && dtSec <= 14 * 3600;
+  }
+
   /// Muat aktivitas lokal sekaligus sinkron dua arah dengan MySQL (`kayuah.activities`).
+  /// Otomatis mencegah & membersihkan data duplikat akibat balapan simpan / beda timezone.
   Future<List<ActivityModel>> syncAndLoadActivities({
     required String baseUrl,
     required int userId,
   }) async {
-    final local = kIsWeb ? <ActivityModel>[] : await getAllActivities();
+    if (_activeSync != null) return _activeSync!;
+    final future = _runSyncAndLoadActivities(baseUrl: baseUrl, userId: userId);
+    _activeSync = future;
+    try {
+      return await future;
+    } finally {
+      _activeSync = null;
+    }
+  }
+
+  Future<List<ActivityModel>> _runSyncAndLoadActivities({
+    required String baseUrl,
+    required int userId,
+  }) async {
+    final rawLocal = kIsWeb ? <ActivityModel>[] : await getAllActivities();
+
+    // 1. Bersihkan duplikat yang sudah telanjur tersimpan di SQLite lokal.
+    final local = <ActivityModel>[];
+    for (final item in rawLocal) {
+      final isDup = local.any((kept) => _isSameActivity(kept, item));
+      if (isDup) {
+        if (!kIsWeb && item.id != null) {
+          await deleteActivity(item.id!);
+        }
+      } else {
+        local.add(item);
+      }
+    }
+
     if (userId <= 0) return local;
 
-    final remote = await const AuthService().fetchActivities(
+    final rawRemote = await const AuthService().fetchActivities(
       baseUrl: baseUrl,
       userId: userId,
     );
 
-    String keyOf(ActivityModel a) =>
-        '${a.startTime.toUtc().millisecondsSinceEpoch ~/ 1000}|${a.title.trim()}';
-
-    final remoteKeys = remote.map(keyOf).toSet();
-    final localKeys = local.map(keyOf).toSet();
-
-    for (final a in local) {
-      if (!a.isExample && !remoteKeys.contains(keyOf(a))) {
-        await const AuthService().saveActivity(
-          baseUrl: baseUrl,
-          userId: userId,
-          activity: a,
-        );
+    // 2. Deduplikasi hasil dari server sebelum digabung.
+    final remote = <ActivityModel>[];
+    for (final r in rawRemote) {
+      if (!remote.any((kept) => _isSameActivity(kept, r))) {
+        remote.add(r);
       }
     }
 
+    // 3. Unggah aktivitas lokal yang belum ada di server.
+    for (final a in local) {
+      if (!a.isExample && !remote.any((r) => _isSameActivity(a, r))) {
+        try {
+          await const AuthService().saveActivity(
+            baseUrl: baseUrl,
+            userId: userId,
+            activity: a,
+          );
+          remote.add(a);
+        } catch (_) {}
+      }
+    }
+
+    // 4. Unduh aktivitas dari server yang belum ada di lokal.
     final merged = List<ActivityModel>.from(local);
     for (final r in remote) {
-      if (!localKeys.contains(keyOf(r))) {
+      if (!merged.any((m) => _isSameActivity(m, r))) {
         if (!kIsWeb) {
-          await insertActivity(r);
+          final id = await insertActivity(r);
+          merged.add(r.copyWith(id: id));
+        } else {
+          merged.add(r);
         }
-        merged.add(r);
       }
     }
 

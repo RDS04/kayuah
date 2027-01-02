@@ -91,7 +91,7 @@ class ActivityModel {
   }
 
   String get sourceLabel => switch (source) {
-        'esp32' => 'Dari alat ESP32',
+        'esp32' => 'Dari JEJAK by Kayuah',
         'watch' => 'Dari jam',
         _ => 'Direkam di HP',
       };

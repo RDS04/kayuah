@@ -60,9 +60,9 @@ class _CoachTourOverlay extends StatelessWidget {
       icon: Icons.map_outlined,
     ),
     _TourStepData(
-      title: 'Profil, Rekor & ESP32-S3',
+      title: 'Profil, Rekor & JEJAK',
       description:
-          'Cek rekor pribadi, sambungkan sensor ESP32-S3 lewat Bluetooth BLE, atur Live Tracking, atau keluar akun.',
+          'Cek rekor pribadi, sambungkan JEJAK by Kayuah lewat Bluetooth BLE, atur Live Tracking, atau keluar akun.',
       xFraction: 0.90,
       icon: Icons.person_outline,
     ),

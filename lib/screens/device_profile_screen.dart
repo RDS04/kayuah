@@ -382,7 +382,7 @@ class DeviceProfileScreenState extends State<DeviceProfileScreen> {
           ),
           _chartsPanel(),
           _sectionHeader(
-            'Alat ESP32-S3 (Bluetooth BLE)',
+            'JEJAK by Kayuah (Bluetooth BLE)',
             subtitle:
                 'Pindai dan sambungkan alat perekam rute untuk sinkronisasi.',
           ),
@@ -390,8 +390,8 @@ class DeviceProfileScreenState extends State<DeviceProfileScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
               bluetoothOn
-                  ? 'Bluetooth aktif. Nyalakan alat ESP32-S3, lalu pindai perangkatnya.'
-                  : 'Bluetooth belum aktif. Nyalakan Bluetooth untuk menyambungkan alat ESP32-S3.',
+                  ? 'Bluetooth aktif. Nyalakan JEJAK by Kayuah, lalu pindai perangkatnya.'
+                  : 'Bluetooth belum aktif. Nyalakan Bluetooth untuk menyambungkan JEJAK by Kayuah.',
               style: TextStyle(color: scheme.onSurfaceVariant),
             ),
           ),

@@ -399,7 +399,7 @@ extension _AlatPainterFaces on _AlatPainter {
     _teks3D(
       canvas,
       proyeksi,
-      'ESP32-S3 · PADANG',
+      'JEJAK BY KAYUAH · PADANG',
       0,
       -0.38,
       z,

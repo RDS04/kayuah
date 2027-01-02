@@ -86,11 +86,7 @@ class KayuhMessageButton extends StatelessWidget {
         final badgeText = totalCount > 99 ? '99+' : '$totalCount';
 
         return Material(
-          color: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(11),
-            side: const BorderSide(color: Color(0xFFE3E0DA)),
-          ),
+          color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(11),
             onTap: onTap,
@@ -103,13 +99,13 @@ class KayuhMessageButton extends StatelessWidget {
                 children: [
                   const Icon(
                     Icons.mail_outline_rounded,
-                    size: 20,
+                    size: 22,
                     color: Color(0xFF232323),
                   ),
                   if (totalCount > 0)
                     Positioned(
-                      right: -4,
-                      top: -4,
+                      right: 1,
+                      top: 0,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 5,

@@ -81,7 +81,7 @@ class HistoryScreenState extends State<HistoryScreen> {
     ),
     _HistoryCategory(
       id: 'esp32',
-      label: 'Dari alat ESP32',
+      label: 'Dari JEJAK by Kayuah',
       description: 'Rute hasil sinkronisasi alat perekam',
       esp32: true,
     ),

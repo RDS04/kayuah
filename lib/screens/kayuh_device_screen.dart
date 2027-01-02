@@ -18,7 +18,6 @@ part 'kayuh_device_widgets.dart';
 /// Warna identitas KAYUAH.
 const Color _oranye = Color(0xFFD94F1E);
 const Color _abu = Color(0xFF9EA4AB);
-const Color _garis = Color(0xFFE3E0DA);
 const Color _hijau = Color(0xFF2ECC71);
 const Color _cyan = Color(0xFF19C2D8);
 const Color _panelGelap = Color(0xFF15181C);
@@ -45,16 +44,8 @@ class KayuhDeviceButton extends StatelessWidget {
       builder: (context, _) {
         final isLiveConnected = connected || KayuhBleService.instance.isConnected;
         return Material(
-          color: Colors.white,
+          color: Colors.transparent,
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(11),
-            side: BorderSide(
-              color: isLiveConnected
-                  ? const Color(0xFF1E7A46).withValues(alpha: 0.45)
-                  : _garis,
-            ),
-          ),
           child: InkWell(
             borderRadius: BorderRadius.circular(11),
             onTap: onPressed ??

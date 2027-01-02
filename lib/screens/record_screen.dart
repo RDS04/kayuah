@@ -296,32 +296,42 @@ class _RecordScreenState extends State<RecordScreen>
     await _finishImmediately();
   }
 
+  bool _isFinishing = false;
+
   Future<void> _finishImmediately() async {
-    final activity = _controller.finish();
-    final id = await DatabaseHelper.instance.insertActivity(activity);
-    if (widget.settings.userId > 0) {
-      unawaited(
-        const AuthService().saveActivity(
-          baseUrl: widget.settings.apiBaseUrl,
-          userId: widget.settings.userId,
-          activity: activity,
-          weightKg: _controller.weightKg,
+    if (_isFinishing) return;
+    _isFinishing = true;
+    try {
+      final activity = _controller.finish();
+      final id = await DatabaseHelper.instance.insertActivity(activity);
+      if (widget.settings.userId > 0) {
+        try {
+          await const AuthService()
+              .saveActivity(
+                baseUrl: widget.settings.apiBaseUrl,
+                userId: widget.settings.userId,
+                activity: activity,
+                weightKg: _controller.weightKg,
+              )
+              .timeout(const Duration(seconds: 6));
+        } catch (_) {}
+      }
+      widget.onSaved?.call();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Aktivitas tersimpan di Riwayat.')),
+      );
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ActivityDetailScreen(
+            activity: activity.copyWith(id: id),
+            settings: widget.settings,
+          ),
         ),
       );
+    } finally {
+      _isFinishing = false;
     }
-    widget.onSaved?.call();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Aktivitas tersimpan di Riwayat.')),
-    );
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ActivityDetailScreen(
-          activity: activity.copyWith(id: id),
-          settings: widget.settings,
-        ),
-      ),
-    );
   }
 
   Future<void> _confirmDiscard() async {
