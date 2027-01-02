@@ -344,134 +344,128 @@ extension _ShareStudioTemplates on _ShareStudioScreenState {
   }
 
   /// Template 3 & Transparan: Rute dari atas proporsional + statistik bertumpuk.
-  Widget _verticalRouteStackArtwork() {
-    final template = _template;
-    final fg = template.foreground;
-    final isTransparanHitam =
-        template.transparent && template.name == 'Transparan Hitam';
-    final metricFg = isTransparanHitam ? Colors.black : fg;
-    final brandBaseColor = isTransparanHitam ? Colors.black : fg;
-    final routeColor = _customRouteColor ?? template.accent;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final scale = (constraints.maxWidth / 340).clamp(0.75, 1.15);
-        final darkShadow = [
-          Shadow(
-            color: Colors.black.withValues(alpha: 0.78),
-            blurRadius: 10,
-          ),
-          Shadow(
-            color: Colors.black.withValues(alpha: 0.65),
-            blurRadius: 3,
-          ),
-        ];
-        final lightShadow = [
-          Shadow(
-            color: Colors.white.withValues(alpha: 0.90),
-            blurRadius: 10,
-          ),
-          Shadow(
-            color: Colors.white.withValues(alpha: 0.75),
-            blurRadius: 3,
-          ),
-        ];
-        final metricShadow = template.transparent
-            ? (metricFg == Colors.white ? darkShadow : lightShadow)
-            : null;
-        final brandShadow = template.transparent
-            ? (brandBaseColor == Colors.white ? darkShadow : lightShadow)
-            : null;
-        Widget metric(String label, String value) => Padding(
-              padding: EdgeInsets.symmetric(vertical: 7 * scale),
-              child: Column(
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: metricFg,
-                      fontSize: 12 * scale,
-                      fontWeight: FontWeight.w700,
-                      shadows: metricShadow,
-                    ),
+Widget _verticalRouteStackArtwork() {
+  final template = _template;
+  final fg = template.foreground;
+
+  // Template transparan: teks hitam seperti Strava.
+  final metricFg = template.transparent ? Colors.black : fg;
+  final brandBaseColor = template.transparent ? Colors.black : fg;
+  final routeColor = _customRouteColor ?? template.accent;
+
+  return LayoutBuilder(
+    builder: (context, constraints) {
+      final scale = (constraints.maxWidth / 340).clamp(0.75, 1.15);
+
+      // Bayangan putih supaya teks hitam terbaca di foto gelap.
+      final lightShadow = [
+        Shadow(
+          color: const Color.fromARGB(230, 255, 255, 255),
+          blurRadius: 12 * scale,
+        ),
+        Shadow(
+          color: const Color.fromARGB(255, 255, 255, 255),
+          blurRadius: 4 * scale,
+        ),
+        Shadow(
+          color: const Color.fromARGB(255, 255, 255, 255),
+          blurRadius: 2 * scale,
+        ),
+      ];
+      final metricShadow = template.transparent ? lightShadow : null;
+      final brandShadow = template.transparent ? lightShadow : null;
+
+      Widget metric(String label, String value) => Padding(
+            padding: EdgeInsets.symmetric(vertical: 7 * scale),
+            child: Column(
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: metricFg,
+                    fontSize: 12 * scale,
+                    fontWeight: FontWeight.w700,
+                    shadows: metricShadow,
                   ),
-                  SizedBox(height: 1 * scale),
-                  Text(
-                    value,
-                    style: TextStyle(
-                      color: metricFg,
-                      fontSize: 23 * scale,
-                      fontWeight: FontWeight.w900,
-                      shadows: metricShadow,
-                    ),
+                ),
+                SizedBox(height: 1 * scale),
+                Text(
+                  value,
+                  style: TextStyle(
+                    color: metricFg,
+                    fontSize: 23 * scale,
+                    fontWeight: FontWeight.w900,
+                    shadows: metricShadow,
+                  ),
+                ),
+              ],
+            ),
+          );
+
+      final content = Stack(
+        fit: StackFit.expand,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: 28 * scale,
+              vertical: 38 * scale,
+            ),
+            child: CustomPaint(
+              painter: RoutePainter(
+                points: _activity.points,
+                color: routeColor,
+                strokeWidth: 4.5 * scale,
+                showMarkers: false,
+                useRainbowGradient: _customRouteColor == null,
+                neonEnabled: _neonEnabled,
+              ),
+            ),
+          ),
+          Center(
+            child: SingleChildScrollView(
+              physics: const NeverScrollableScrollPhysics(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _kayuahBrand(
+                    fontSize: 19 * scale,
+                    baseColor: brandBaseColor,
+                    accentColor: AppColors.signOrange,
+                    shadows: brandShadow,
+                  ),
+                  SizedBox(height: 10 * scale),
+                  metric('Jarak', formatDistance(_activity.distanceMeters)),
+                  metric(
+                    'Kenaikan Elev.',
+                    '${_activity.elevationGainMeters.toStringAsFixed(0)} m',
+                  ),
+                  metric(
+                    'Waktu',
+                    formatDurationLong(_activity.durationSeconds),
+                  ),
+                  metric(
+                    'Kecepatan',
+                    formatSpeed(_activity.avgSpeedKmh),
+                  ),
+                  metric(_energyLabel, _energyValue),
+                  metric(
+                    'Elev Maks',
+                    '${_maxElevationMeters.toStringAsFixed(0)} m',
                   ),
                 ],
               ),
-            );
-
-        final content = Stack(
-          fit: StackFit.expand,
-          children: [
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: 28 * scale,
-                vertical: 38 * scale,
-              ),
-              child: CustomPaint(
-                painter: RoutePainter(
-                  points: _activity.points,
-                  color: routeColor,
-                  strokeWidth: 4.5 * scale,
-                  showMarkers: false,
-                  useRainbowGradient: _customRouteColor == null,
-                  neonEnabled: _neonEnabled,
-                ),
-              ),
             ),
-            Center(
-              child: SingleChildScrollView(
-                physics: const NeverScrollableScrollPhysics(),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _kayuahBrand(
-                      fontSize: 19 * scale,
-                      baseColor: brandBaseColor,
-                      accentColor: AppColors.signOrange,
-                      shadows: brandShadow,
-                    ),
-                    SizedBox(height: 10 * scale),
-                    metric('Jarak', formatDistance(_activity.distanceMeters)),
-                    metric(
-                      'Kenaikan Elev.',
-                      '${_activity.elevationGainMeters.toStringAsFixed(0)} m',
-                    ),
-                    metric(
-                      'Waktu',
-                      formatDurationLong(_activity.durationSeconds),
-                    ),
-                    metric(
-                      'Kecepatan',
-                      formatSpeed(_activity.avgSpeedKmh),
-                    ),
-                    metric(_energyLabel, _energyValue),
-                    metric(
-                      'Elev Maks',
-                      '${_maxElevationMeters.toStringAsFixed(0)} m',
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
+          ),
+        ],
+      );
 
-        if (template.transparent) return content;
-        return ColoredBox(
-          color: template.background ?? Colors.black,
-          child: content,
-        );
-      },
-    );
+      if (template.transparent) return content;
+      return ColoredBox(
+        color: template.background ?? Colors.black,
+        child: content,
+      );
+    },
+  );
   }
-
 }
+ 

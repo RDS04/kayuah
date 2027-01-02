@@ -543,6 +543,11 @@ class _ShareStudioScreenState extends State<ShareStudioScreen> {
                           _showStats[entry.$1] ?? false,
                           (v) => setState(() => _showStats[entry.$1] = v),
                         ),
+                      _statToggleChip(
+                        'Neon',
+                        _neonEnabled,
+                        (v) => setState(() => _neonEnabled = v),
+                      ),
                     ],
                   ),
                 ],
